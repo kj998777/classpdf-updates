@@ -1,11 +1,11 @@
 {
-  "version": "1.19.0",
+  "version": "1.19.1",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.0.asar.gz",
-  "sha256": "75547ba25eb703ac4cbcf0f4d7eceec0d30648bb12e728d9511113fbe39ad21b",
-  "sig": "zL4zmdd8imI58mN8ljEosh6xwRkKRawRcg00cQFvVIBsKwjfkuhAZnse0GntNQS8Zc6OogybQom32dfynFJkAw==",
-  "notes": "새 버전은 한 번 새로 설치해야 해요(업데이트 서명 키를 바꿈). 수업 모드: 나가기 단추를 왼쪽 위로(설정에서 오른쪽으로), 처음 들어갈 때 설명 카드 · 지우개로 화면을 터치했을 때 동그라미가 남던 것 고침 · 안내 문구를 쉽게 고침 · PDF 안 링크로 같은 폴더의 다른 PDF 열기.",
-  "at": "2026-11-25T01:18:48.988Z",
+  "asar": "app-1.19.1.asar.gz",
+  "sha256": "5b1ded54adabdaadc84aa2a8c4937a729985daeca4291c8c5c39ed3716fd6d06",
+  "sig": "6AKA2X6bv2j+HNLH2Q+iDRJaeqfzaydD4FLJp8Pwfik3ccbb8AgjQglEXTzdLVC5BKX4zm0RUA8mUpV6QUmiDQ==",
+  "notes": "필기감 대개편: 아이패드에서 쓴 만년필·붓펜 필기를 아이패드와 똑같이 그림(매끈한 곡선·펜촉 방향) · 문제 찾기(스캔본·교재 단원 표시) 개선 · 영역 캡처 · 링크 버튼 · 굿노트 테이프 가져오기 · 이름표·복습 개선.",
+  "at": "2026-12-03T03:08:08.191Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
