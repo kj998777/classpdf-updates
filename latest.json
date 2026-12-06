@@ -1,11 +1,11 @@
 {
-  "version": "1.19.1",
+  "version": "1.19.2",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.1.asar.gz",
-  "sha256": "5b1ded54adabdaadc84aa2a8c4937a729985daeca4291c8c5c39ed3716fd6d06",
-  "sig": "6AKA2X6bv2j+HNLH2Q+iDRJaeqfzaydD4FLJp8Pwfik3ccbb8AgjQglEXTzdLVC5BKX4zm0RUA8mUpV6QUmiDQ==",
-  "notes": "필기감 대개편: 아이패드에서 쓴 만년필·붓펜 필기를 아이패드와 똑같이 그림(매끈한 곡선·펜촉 방향) · 문제 찾기(스캔본·교재 단원 표시) 개선 · 영역 캡처 · 링크 버튼 · 굿노트 테이프 가져오기 · 이름표·복습 개선.",
-  "at": "2026-12-03T03:08:08.191Z",
+  "asar": "app-1.19.2.asar.gz",
+  "sha256": "cd29e050cac1dbc6df2a2bc3cc004bb886ac1961c49731579bf350c19812f309",
+  "sig": "WU9PXxyUZSVCHXyD9mvLiw4PuznMhK1DteyOrmR76YiqhTtRqdk+MdvhbvzuwjOZ482zD2i5fFXI6jyiOYlKCQ==",
+  "notes": "꾸미기 테마 6종(크림·벚꽃·세이지·라벤더·하늘·모카) · 영역 캡처 빠르게 · 사진 붙여넣기 단추 · 이름표 가리기(그림 속 이름표·두 줄 이름표·자리 어긋남) 개선 · 문제 찾기 엉뚱한 번호 줄이고 빠르게.",
+  "at": "2026-12-06T15:49:05.287Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
