@@ -1,11 +1,11 @@
 {
-  "version": "1.19.3",
+  "version": "1.19.4",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.3.asar.gz",
-  "sha256": "bee47b186a668dc657366a98e0c6ed1a83fb63047720293b3d079f46fb066aa2",
-  "sig": "aoFxNp/A3y97SEt+r/zbQSipfUj5x6b0ginnbTPCeHXmK/RI1imjc0DbNd4XUHpVNMWnR9u7h83FLrVADV0YDQ==",
-  "notes": "계절 테마 8종(봄·여름·가을·겨울·장마·새벽·불꽃놀이·잉쿠)과 문구 테마 다듬기 · 설정을 탭으로 나눔 · 실시간 방(시험판: 1대1 화상 + 같은 문서에 같이 필기) · 수업 모드 다듬기.",
-  "at": "2026-12-07T18:05:32.230Z",
+  "asar": "app-1.19.4.asar.gz",
+  "sha256": "dd936f9b02dc870a90aa6aa41a451bc9cbb3ef74dfe01f010f3400decb7da18a",
+  "sig": "abKJtoY/LFdKIm72VauRIpMGYdBCMmey10RYIppEtZ1V//1LA4qTamNWyDRDMi2xwdZNpYAsa/q7sAcQ9L2ACg==",
+  "notes": "수업 모드: 문제를 넘긴 뒤 쓴 필기가 옆으로 밀리던 것 고침 · 테이프 복습: 세로 화면 글자 밀림·정답 보기 늦음·모두 떼기 때 확대 풀림 고침.",
+  "at": "2026-12-07T23:52:03.143Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
