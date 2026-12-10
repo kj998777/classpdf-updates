@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' app: 'wasm-unsafe-eval'; worker-src 'self' app: blob:; connect-src 'self' app: blob: data:">
+<style id="pagestyle"></style>
+<style>
+  html, body { margin: 0; padding: 0; background: #fff; }
+  .sheet { overflow: hidden; page-break-after: always; break-after: page; }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+  .sheet img { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<script type="module" src="print.mjs"></script>
+</body>
+</html>

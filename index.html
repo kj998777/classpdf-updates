@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="ios.css">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data: blob:; style-src 'self' app: 'unsafe-inline'; script-src 'self' app: 'wasm-unsafe-eval'; worker-src 'self' app: blob:; connect-src 'self' app: data: blob: wss://rxwpwvrmjenicjicgzqz.supabase.co https://rxwpwvrmjenicjicgzqz.supabase.co; media-src 'self' app: blob: data:">
+<title>잉크오버</title>
+<meta name="theme-color" content="#17191C">
+<script src="lib/polyfills.mjs"></script><!-- 옛 iOS(15~17)에 없는 기능 먼저 채움 (12/09) -->
+<script src="theme.js"></script>
+<script src="webjoin.js"></script><!-- 학생 웹 참여: 앱 없이 브라우저로 실시간 수업 (12/10) -->
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- 아이콘 한 벌 (W-F): 24 격자 · 선 1.8 · 둥근 끝 · 채움 없음 · 글리프는 24 중 18~20 (닫기·화살 꺾쇠는 16). 같은 뜻 = 같은 그림. 표: progress-ui/icons.md -->
+    <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5M5.5 14h1.5"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 7z"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M16 3l5 5L8 21H3v-5z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5z"/><path d="M13 20h7"/></symbol>
+    <symbol id="i-hl" viewBox="0 0 24 24"><path d="M9 11l6-6 4 4-6 6M9 11l-4 4v3h3l5-3M4 21h8"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M4 15 14 5l6 6-9 9H9z"/><path d="M9 20h11M8.5 10.5l6 6"/></symbol>
+    <symbol id="i-vanish" viewBox="0 0 24 24"><path d="M15.5 3.5l5 5L11 18H6v-5z"/><path d="M3 21h2M7.5 21h2M12 21h2"/></symbol>
+    <symbol id="i-laser" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+    <symbol id="i-cover" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h10"/></symbol>
+    <symbol id="i-capture" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-region" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M11 9v6M11 9l-1.5 1.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6M20 3.5v5.1h-5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+    <symbol id="i-blank" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M12.5 11v6M9.5 14h6"/></symbol>
+    <symbol id="i-addpage" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/></symbol>
+    <symbol id="i-linkbtn" viewBox="0 0 24 24"><path d="M10.5 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M13.5 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="M4 17.5l5-5 3.5 3.5 2.6-2.6L20 18"/></symbol>
+    <symbol id="i-labeltape" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h5M7 14h8"/><circle cx="17" cy="9" r="1.6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 9h16M4 15h16M9.5 3v18M14.5 3v18"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><path d="M7 3h10v6H7zM7 15h10v6H7zM12 9v6M9 12h6"/></symbol>
+    <symbol id="i-extract" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8z"/><path d="M12 17v-7M9 13l3-3 3 3"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20 16 8M14 4v2M18 8h2M17 5l1.5-1.5M10 6l-1-1M18 12l1 1"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="15" rx="2"/><path d="M7 3h11a3 3 0 0 1 3 3v12"/><path d="M6 13h7"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M3 12s3.5-6.5 9-6.5 9 6.5 9 6.5-3.5 6.5-9 6.5S3 12 3 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="7" rx="1.5"/><rect x="5" y="13" width="14" height="7" rx="1.5"/></symbol>
+    <symbol id="i-answer" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 12.5l3 3 6-6.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></symbol>
+    <symbol id="i-strip" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="7" rx="1"/><rect x="3" y="14" width="6" height="7" rx="1"/><path d="M12 5h9M12 9h6M12 16h9M12 20h6"/></symbol>
+    <symbol id="i-memo" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h0M10.3 10h0M13.7 10h0M17 10h0M7 14h0M10 14h4M17 14h0"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 2M9.5 3h5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 8.5 7 7 7-7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15.5 7-7 7 7"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m8.5 4.5 7.5 7.5-7.5 7.5"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 4v16M4.5 7.5 8 4l3.5 3.5M16 20V4M12.5 16.5 16 20l3.5-3.5"/></symbol>
+    <symbol id="i-chalk" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M6.5 13.5l3-5 2.5 3.5L14.5 9l3 4.5"/><path d="M15 20.5h5"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21l4-4 4 4"/></symbol>
+    <symbol id="i-clear" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice"><circle cx="9" cy="7" r="1"/><circle cx="15" cy="7" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="17" r="1"/><circle cx="15" cy="17" r="1"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4.5 12h15"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></symbol>
+    <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18a4 4 0 0 1-.6-8A5.5 5.5 0 0 1 17.5 9a4.5 4.5 0 0 1-.5 9z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M12 21v-9"/><path d="M12 12C12 7 9 4.5 4 4.5 4 9.5 7 12 12 12zM12 14c0-4 2.5-6.5 8-6.5 0 4.5-3 6.5-8 6.5z"/></symbol>
+    <symbol id="i-reveal" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M12 9v7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-lasso" viewBox="0 0 24 24"><path d="M7.5 17.5C4.6 16.3 3 14.3 3 12c0-4 4-7 9-7s9 3 9 7-4 7-9 7c-1 0-2-.1-2.9-.4" stroke-dasharray="2.6 2.4"/><path d="M8 16.5c-1.5.5-2.2 1.6-1.6 2.6.5.9 1.8 1.1 2.6.3"/></symbol>
+    <symbol id="i-tape" viewBox="0 0 24 24"><circle cx="9" cy="11" r="6"/><circle cx="9" cy="11" r="2.2"/><path d="M9 17h12l-1.2-1.4 1.2-1.4-1.2-1.4 1.2-1.3H14.4"/></symbol>
+    <symbol id="i-fn" viewBox="0 0 24 24"><path d="M3 20h18M5 21.5V3"/><path d="M5 16c2.5-7 4.5-9 7-5s5 4 8.5-7"/></symbol>
+    <symbol id="i-tabs" viewBox="0 0 24 24"><path d="M3 8h6l1.5-3H14l1.5 3H21v11H3z"/><path d="M3 8V5h5"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1" stroke-dasharray="2 1.6"/><path d="M15 9h4M15 12h3"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/><path d="M10 8.5l4 1.5-4 1.5z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-live" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/><circle cx="9" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><path d="M18.7 10.6 20.9 10.8 20.9 13.2 18.7 13.4 17.7 15.8 19.1 17.5 17.5 19.1 15.8 17.7 13.4 18.7 13.2 20.9 10.8 20.9 10.6 18.7 8.2 17.7 6.5 19.1 4.9 17.5 6.3 15.8 5.3 13.4 3.1 13.2 3.1 10.8 5.3 10.6 6.3 8.2 4.9 6.5 6.5 4.9 8.2 6.3 10.6 5.3 10.8 3.1 13.2 3.1 13.4 5.3 15.8 6.3 17.5 4.9 19.1 6.5 17.7 8.2z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1V20.5l-6-4-6 4V4.5a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="i-pages" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="5.4" height="7.4" rx="1"/><rect x="9.3" y="3.5" width="5.4" height="7.4" rx="1"/><rect x="16.1" y="3.5" width="5.4" height="7.4" rx="1"/><rect x="2.5" y="13.1" width="5.4" height="7.4" rx="1"/><rect x="9.3" y="13.1" width="5.4" height="7.4" rx="1"/><rect x="16.1" y="13.1" width="5.4" height="7.4" rx="1"/></symbol>
+    <symbol id="i-pick" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8 12.3l2.8 2.8L16.3 9.4"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3.5 16a1.5 1.5 0 0 1 2.5-1.7L8 16"/></symbol>
+  </defs>
+</svg>
+
+<header id="toolbar">
+  <div class="group">
+    <button class="tb btn icon" data-act="side" title="쪽 목록 켜기·끄기 (\\)" aria-label="쪽 목록" aria-pressed="true"><svg><use href="#i-side"/></svg></button>
+    <button class="tb btn" data-act="open" title="PDF 열기 (Ctrl+O)"><svg><use href="#i-open"/></svg><span>열기</span></button>
+    <button class="tb btn" data-act="newnote" title="새 노트 — 줄·모눈·코넬·오답노트·오선지… 표지도 (Ctrl+N)"><svg><use href="#i-note"/></svg><span>새 노트</span></button>
+    <button class="tb btn icon" data-act="bookmark" title="북마크 — 지금 쪽 표시하기 (⌘D · Ctrl+D)" aria-pressed="false"><svg><use href="#i-bookmark"/></svg></button>
+    <button class="tb btn icon" data-act="pagegrid" title="쪽 크게 보기 — 모든 쪽을 화면 가득"><svg><use href="#i-pages"/></svg></button>
+    <button class="tb btn icon" data-act="addpage" title="쪽 추가 — 종이·크기·넣을 곳·장 수 고르기"><svg><use href="#i-addpage"/></svg></button>
+    <button class="tb btn icon" data-act="photo" title="사진·스티커 넣기 — 사진·카메라·파일, 기본 스티커, 내 스티커 (끌어다 놓기·⌘V 도 돼요)"><svg><use href="#i-photo"/></svg></button>
+    <button class="tb btn icon" data-act="link" title="링크 버튼 — 누르면 내가 정한 파일·쪽으로 가는 단추 붙이기"><svg><use href="#i-linkbtn"/></svg></button>
+    <button class="tb btn" data-act="merge" hidden title="다른 창에 연 문서를 이 창의 문서 탭으로 모으기 (⌘⇧M) · ⌃Tab 으로 탭 넘기기"><svg><use href="#i-tabs"/></svg><span>창 모으기</span></button>
+    <button class="tb btn inbox-btn" data-act="collect" title="PDF 모음함 — 연결한 폴더에 들어온 PDF를 묶어서 한 번에 인쇄"><svg><use href="#i-inbox"/></svg><span>모음함</span><b class="badge" id="collect-badge" hidden>0</b></button>
+    <button class="tb btn" data-act="save" title="저장 (Ctrl+S)"><svg><use href="#i-save"/></svg><span>저장</span></button>
+    <button class="tb btn" data-act="export" title="내보내기 — 전체·고른 쪽 · 필기 포함·원본 그대로 · 가림막 열어서·닫은 채"><svg><use href="#i-export"/></svg><span>내보내기</span></button>
+    <button class="tb btn icon" data-act="capture" title="영역 캡처 — 네모로 고른 곳만 사진으로 내보내기"><svg><use href="#i-capture"/></svg></button>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button class="tb btn icon" data-act="undo" title="되돌리기 (Ctrl+Z)"><svg><use href="#i-undo"/></svg></button>
+    <button class="tb btn icon" data-act="redo" title="다시 실행 (Ctrl+Y)"><svg><use href="#i-redo"/></svg></button>
+  </div>
+  <div class="sep"></div>
+  <div class="group tools">
+    <button class="tool btn icon" data-tool="select" title="선택 — 가림막 열기/닫기, 이동·크기 조절 (V)"><svg><use href="#i-select"/></svg></button>
+    <button class="tool btn icon" data-tool="pen" data-ink="1" title="펜·형광펜·함수 — 누르면 마지막에 쓴 것, 한 번 더 누르면 설정 (P·H·Y)"><svg><use href="#i-pen"/></svg></button>
+    <button class="tool btn icon" data-tool="eraser" title="지우개 (E) · 한 번 더 누르면 설정"><svg><use href="#i-eraser"/></svg></button>
+    <button class="tool btn icon" data-tool="lasso" title="올가미 — 필기를 둘러서 옮기기·크기·색·복사 (S)"><svg><use href="#i-lasso"/></svg></button>
+    <button class="tool btn icon" data-tool="laser" title="레이저 포인터 (L)"><svg><use href="#i-laser"/></svg></button>
+    <button class="tool btn icon" data-tool="vanish" title="기화펜 — 쓰고 잠시 뒤 사라짐 (K)"><svg><use href="#i-vanish"/></svg></button>
+    <button class="tool btn icon" data-tool="cover" title="정답 가림막 그리기 (C)"><svg><use href="#i-cover"/></svg></button>
+    <button class="tool btn icon" data-tool="region" title="문제 영역 지정 — 수업 모드에서 하나씩 크게 보기 (R)"><svg><use href="#i-region"/></svg></button>
+  </div>
+  <div class="group swatches" id="swatches"></div>
+  <div class="spacer"></div>
+  <div class="group">
+    <button class="tb btn" data-act="noterec" title="녹음 + 필기 — 녹음하면서 쓰면 나중에 소리에 맞춰 필기를 다시 봐요"><svg><use href="#i-mic"/></svg><span>녹음</span></button>
+    <button class="tb btn icon" data-act="labeltape" title="그림 이름표 가리기 — 그림을 상자로 감싸면 안의 글자마다 테이프 (해부도 이름 외우기)"><svg><use href="#i-labeltape"/></svg></button>
+    <button class="tb btn icon" data-act="ocr" title="글자 인식(OCR) — 스캔본·글자가 깨진 PDF의 글자를 읽어 저장 (찾기가 바로 돼요)"><svg><use href="#i-ocr"/></svg></button>
+    <button class="tb btn icon" data-act="clearpage" title="쪽 필기 모두 지우기 — 이 쪽 / 왼쪽 목록에서 고른 쪽 / 모든 쪽"><svg><use href="#i-eraser"/></svg></button>
+    <button class="tb btn inbox-btn" data-act="study" title="테이프 복습 — 테이프로 가린 곳을 안키처럼 카드로 (숫자 = 오늘 복습할 것)"><svg><use href="#i-cards"/></svg><span>복습</span><b class="badge" hidden>0</b></button>
+    <button class="tb btn" data-act="covers-toggle" title="가림막 모두 열기 / 닫기"><svg><use href="#i-eye"/></svg><span>가림막 모두 열기</span></button>
+    <label class="jump field" title="⌘F · 숫자: 그 번호 문제로 · 숫자+쪽: 그 쪽으로 · 글자: 문서에서 찾기(Enter 다음, ⇧Enter 이전) · 숫자를 글자로 찾으려면 따옴표 &quot;12&quot;"><svg><use href="#i-search"/></svg><input id="jump" type="text" placeholder="번호·쪽·글자 찾기" autocomplete="off" spellcheck="false"></label>
+    <button class="tb btn icon" data-act="memo" hidden title="문제 메모 (J) — 화면 가운데 문제 · 글과 필기를 한 칸에"><svg><use href="#i-memo"/></svg></button>
+    <button class="tb btn" data-act="detect" title="이 쪽(또는 선택한 쪽)의 문제 영역 자동 찾기"><svg><use href="#i-wand"/></svg><span>문제 찾기</span></button>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button class="tb btn sm outline print-quick" data-act="print-a4" title="A4 용지에 맞춰 바로 인쇄">A4</button>
+    <button class="tb btn sm outline print-quick" data-act="print-b4" title="B4 용지에 맞춰 바로 인쇄">B4</button>
+    <button class="tb btn" data-act="print" title="인쇄 설정 (Ctrl+P) — 꾹 누르거나 오른쪽 클릭하면 A4·B4 바로 인쇄"><svg><use href="#i-print"/></svg><span>인쇄</span></button>
+  </div>
+    <button class="tb btn icon" data-act="recordings" title="수업 녹화 다시보기 (⌘⇧R)"><svg><use href="#i-replay"/></svg></button>
+    <button class="tb btn icon" data-act="settings" title="설정 — 켜고 끄는 설정을 한곳에서 (⌘,)"><svg><use href="#i-gear"/></svg></button>
+    <button class="tb btn icon present-btn" data-act="present" hidden title="수업 모드를 발표용 모니터에 띄우기 — 켜기/끄기, 모니터 고르기"><svg><use href="#i-monitor"/></svg></button>
+    <button class="tb btn filled primary" data-act="classmode" title="수업 모드 (F5)"><svg><use href="#i-play"/></svg><span>수업 모드</span></button>
+</header>
+
+<div id="body">
+  <aside id="sidebar">
+    <div id="side-tabs" role="tablist" hidden><button type="button" class="stab on" role="tab" data-tab="pages" aria-selected="true">쪽</button><button type="button" class="stab" role="tab" data-tab="recs" aria-selected="false">녹음 <span class="stab-rn"></span></button><button type="button" class="stab" role="tab" data-tab="find" aria-selected="false" hidden>검색 <span class="stab-n"></span></button></div>
+    <div class="side-tools">
+      <button class="st btn sm icon" data-act="pick" title="여러 쪽 고르기 — 고른 쪽만 필기 지우기·내보내기·북마크·복제·회전·삭제" aria-pressed="false"><svg><use href="#i-pick"/></svg><span class="st-l">고르기</span></button>
+      <button class="st btn sm icon" data-act="addpage" title="쪽 추가 — 무지·줄·모눈·내 양식, 크기·넣을 곳·장 수"><svg><use href="#i-addpage"/></svg><span class="st-l">쪽 추가</span></button>
+      <button class="st btn sm icon" data-act="bookmark" title="지금 쪽 북마크 켜고 끄기"><svg><use href="#i-bookmark"/></svg><span class="st-l">북마크</span></button>
+      <button class="st btn sm icon" data-act="pagegrid" title="모든 쪽 크게 보기 (화면 가득)"><svg><use href="#i-pages"/></svg><span class="st-l">크게 보기</span></button>
+    </div>
+    <div class="side-pick" hidden>
+      <div class="sp-h"><b class="sp-n">쪽을 터치해서 고르세요</b><button class="sp-all" type="button">모두</button><button class="sp-done" type="button">완료</button></div>
+      <div class="sp-acts">
+        <button class="sp-a" type="button" data-pa="clearink"><svg><use href="#i-eraser"/></svg><span>필기 지우기</span></button>
+        <button class="sp-a" type="button" data-pa="extract"><svg><use href="#i-extract"/></svg><span>내보내기</span></button>
+        <button class="sp-a" type="button" data-pa="bookmark"><svg><use href="#i-bookmark"/></svg><span>북마크</span></button>
+        <button class="sp-a" type="button" data-pa="duplicate"><svg><use href="#i-copy"/></svg><span>복제</span></button>
+        <button class="sp-a" type="button" data-pa="rotate"><svg><use href="#i-rotate"/></svg><span>회전</span></button>
+        <button class="sp-a sp-danger" type="button" data-pa="delete"><svg><use href="#i-trash"/></svg><span>삭제</span></button>
+      </div>
+    </div>
+    <div id="thumbs"></div>
+    <div id="side-recs" role="tabpanel" aria-label="녹음" hidden></div>
+    <div class="side-hint">끌어서 순서 변경 · 오른쪽 클릭으로 쪽 메뉴</div>
+  </aside>
+
+  <main id="viewer" tabindex="0">
+    <div id="pages"></div>
+    <div id="welcome">
+      <div class="welcome-card">
+        <h1>잉크오버</h1>
+        <p>PDF를 여기로 끌어다 놓거나 열기를 누르세요.</p>
+        <button class="btn lg filled" data-act="open"><svg><use href="#i-open"/></svg>PDF 열기</button>
+        <button class="btn lg filled" data-act="newnote"><svg><use href="#i-note"/></svg>새 노트</button>
+        <button class="link welcome-collect" data-act="collect">PDF 모음함 열기 — 폴더에 들어온 PDF 묶어서 인쇄</button>
+        <button class="link welcome-drive" data-act="driveimport" title="이 컴퓨터에 로그인된 구글 드라이브·원드라이브·드롭박스·iCloud 의 굿노트·노타빌리티 자동 백업을 찾아 가져와요">굿노트·노타빌리티에서 가져오기…</button>
+        <div id="recent"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<footer id="statusbar">
+  <span id="st-page" class="num">-</span>
+  <span id="st-hint"></span>
+  <span class="spacer"></span>
+  <button class="zb btn xs icon" data-act="zoom-out" title="축소 (Ctrl -)"><svg><use href="#i-minus"/></svg></button>
+  <button class="zb btn xs num" id="st-zoom" data-act="zoom-fit" title="폭 맞춤">100%</button>
+  <button class="zb btn xs icon" data-act="zoom-in" title="확대 (Ctrl +)"><svg><use href="#i-plus"/></svg></button>
+</footer>
+
+<!-- 수업 모드 -->
+<div id="classmode" hidden>
+  <div id="cm-stage">
+    <canvas id="cm-pdf"></canvas>
+    <canvas id="cm-ink"></canvas>
+    <div id="cm-objs"></div>
+  </div>
+  <button id="cm-quit" type="button" title="수업 모드 나가기 (Esc)" aria-label="수업 모드 나가기"><span class="cq-face"><svg aria-hidden="true"><use href="#i-prev"/></svg><span class="cq-t">나가기</span></span></button>
+  <div id="cm-count" class="chip"></div>
+  <button id="cm-handle" class="btn icon" hidden title="도구 막대 펴기 (T)"><svg><use href="#i-up"/></svg></button>
+  <div id="cm-grid" hidden>
+    <div class="cg-head">
+      <b id="cg-title">전체 문제</b>
+      <span class="cg-hint">눌러서 그 문제로 · 방향키로 고르고 Enter · Esc 닫기</span>
+      <button class="cb btn icon" data-cg="close" title="닫기 (Esc)"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="cg-list"></div>
+  </div>
+  <div id="cm-bar" class="pop pp">
+    <button class="cb btn lg icon" data-cm="prev" title="이전 (←)"><svg><use href="#i-prev"/></svg></button>
+    <button class="cb btn lg icon" data-cm="grid" title="전체 문제 한눈에 보기 (O) — 눌러서 그 문제로"><svg><use href="#i-apps"/></svg></button>
+    <span id="cm-pos" class="num" title="눌러서 전체 문제 보기">1 / 1</span>
+    <input id="cm-jump" class="field" type="text" inputmode="numeric" placeholder="번호" title="문제 번호로 바로 가기 (G)" autocomplete="off" spellcheck="false">
+    <button class="cb btn lg icon" data-cm="next" title="다음 (→, 스페이스)"><svg><use href="#i-next"/></svg></button>
+    <span class="cbsep"></span>
+    <button class="cb btn lg icon tool" data-tool="hand" title="손 — 가림막 열기 (V)"><svg><use href="#i-hand"/></svg></button>
+    <button class="cb btn lg icon tool" data-tool="pen" data-ink="1" title="펜·형광펜·함수 (P·H·Y)"><svg><use href="#i-pen"/></svg></button>
+    <button class="cb btn lg icon tool" data-tool="eraser" title="지우개 (E)"><svg><use href="#i-eraser"/></svg></button>
+    <button class="cb btn lg icon tool" data-tool="lasso" title="올가미 (S)"><svg><use href="#i-lasso"/></svg></button>
+    <button class="cb btn lg icon tool" data-tool="laser" title="레이저 (L)"><svg><use href="#i-laser"/></svg></button>
+    <button class="cb btn lg icon tool" data-tool="vanish" title="기화펜 (K)"><svg><use href="#i-vanish"/></svg></button>
+    <span id="cm-swatches"></span>
+    <span class="cbsep"></span>
+    <button class="cb btn lg icon" data-cm="covers" title="가림막 모두 열기/닫기 (C)"><svg><use href="#i-eye"/></svg></button>
+    <button class="cb btn lg icon" data-cm="clear" title="이 화면 필기 지우기"><svg><use href="#i-clear"/></svg></button>
+    <button class="cb btn lg icon" data-cm="board" title="빈 칠판 (B)"><svg><use href="#i-board"/></svg></button>
+    <button class="cb btn lg icon" data-cm="chalk" title="칠판 모드 (D) — 빔프로젝터로 칠판에 쏠 때: 종이는 검정, 글씨는 분필색"><svg><use href="#i-chalk"/></svg></button>
+    <button class="cb btn lg icon" data-cm="pad" title="문제 옆에 백지 (N) — 풀이 칸이 모자랄 때, 문제마다 저장"><svg><use href="#i-pad"/></svg></button>
+    <button class="cb btn lg icon" data-cm="flow" title="이어 보기 (F) — 굿노트처럼 문제를 위아래로 이어 놓고 스크롤 / 끄면 한 문제씩"><svg><use href="#i-flow"/></svg></button>
+    <button class="cb btn lg icon" data-cm="answer" title="이 문제 정답·해설 보기 (A) — 같은 폴더의 정답지·빠른정답에서"><svg><use href="#i-answer"/></svg></button>
+    <button class="cb btn lg icon" data-cm="strip" title="쪽 목록 줄 (Y) — 눌러서 그 쪽으로"><svg><use href="#i-strip"/></svg></button>
+    <button class="cb btn lg icon" data-cm="timer" title="문제 풀이 타이머 (W)"><svg><use href="#i-timer"/></svg></button>
+    <button class="cb btn lg icon" data-cm="memo" title="이 문제 메모 (J) — 선생님 화면에만, 학생 화면·녹화엔 안 나가요"><svg><use href="#i-memo"/></svg></button>
+    <button class="cb btn lg icon rec" data-cm="rec" title="수업 녹화 (R) — 학생 화면 + 목소리를 MP4로, 문제별 구간 표시"><svg><use href="#i-rec"/></svg></button>
+    <button class="cb btn lg txt" data-cm="mode" title="문제별 / 쪽별 보기 (M)">문제별</button>
+    <span class="cbsep"></span>
+    <button class="cb btn lg icon" data-cm="min" title="도구 막대 접기 (T) — 오른쪽 아래 단추로 다시 펴기"><svg><use href="#i-down"/></svg></button>
+    <button class="cb btn lg icon" data-cm="exit" title="수업 모드 끝내기 (Esc)"><svg><use href="#i-close"/></svg></button>
+  </div>
+</div>
+
+<canvas id="laser"></canvas>
+<canvas id="vanish"></canvas>
+
+<!-- 인쇄 설정 -->
+<dialog id="printDlg" class="dlg w1040" autofocus>
+  <form method="dialog" class="pd">
+    <div class="pd-left">
+      <h2>인쇄 · 용지 맞춤</h2>
+      <label class="row-label">용지</label>
+      <div class="seg" id="pd-paper"></div>
+      <label class="row-label">한 장에</label>
+      <div class="seg" id="pd-nup">
+        <button type="button" data-v="1">1쪽</button>
+        <button type="button" data-v="2">2쪽 모아찍기</button>
+      </div>
+      <label class="row-label">방향</label>
+      <div class="seg" id="pd-orient">
+        <button type="button" data-v="auto">자동</button>
+        <button type="button" data-v="portrait">세로</button>
+        <button type="button" data-v="landscape">가로</button>
+      </div>
+      <label class="row-label">크기</label>
+      <div class="seg" id="pd-fit">
+        <button type="button" data-v="fit">용지에 꽉 맞춤</button>
+        <button type="button" data-v="actual">원래 크기</button>
+      </div>
+      <label class="row-label">여백 <b id="pd-margin-v">8</b>mm</label>
+      <input type="range" id="pd-margin" min="0" max="25" step="1">
+      <label class="row-label">범위</label>
+      <div class="seg" id="pd-range">
+        <button type="button" data-v="all">전체</button>
+        <button type="button" data-v="current">현재 쪽</button>
+        <button type="button" data-v="selected">선택한 쪽</button>
+        <button type="button" data-v="custom">직접</button>
+      </div>
+      <input type="text" id="pd-custom" class="field" placeholder="예: 1-3, 5, 8-10">
+      <label class="row tg"><span>필기 함께 인쇄</span><input type="checkbox" class="sw-tg" id="pd-ink"></label>
+      <label class="row tg"><span>가림막 부분은 흰색으로 지워서 인쇄 (학생용)</span><input type="checkbox" class="sw-tg" id="pd-white"></label>
+      <label class="row tg" title="스캔본의 누런 종이 배경·뒷면 비침을 하얗게 해서 보내요. 프린터로 가는 양이 1/3~1/4로 줄어 빨리 나와요. 색과 글자는 그대로예요."><span>스캔 쪽 배경 하얗게 (빨리 인쇄)</span><input type="checkbox" class="sw-tg" id="pd-clean"></label>
+      <div class="printer-box">
+        <label class="row-label" for="pd-printer">프린터</label>
+        <select id="pd-printer" class="sel field"></select>
+        <div class="pd-media" id="pd-media"></div>
+        <div class="row2">
+          <label class="mini" for="pd-copies">매수</label>
+          <input type="number" id="pd-copies" class="field" min="1" max="999" value="1">
+          <div class="seg" id="pd-sides">
+            <button type="button" data-v="one-sided">단면</button>
+            <button type="button" data-v="two-sided-long-edge">양면</button>
+            <button type="button" data-v="two-sided-short-edge">양면(짧은 쪽)</button>
+          </div>
+        </div>
+      </div>
+      <div class="pset" id="pd-set">
+        <label class="row-label">학습지 세트 인쇄 <small>같은 폴더의 문제지·정답지를 정해 둔 설정으로 한 번에</small></label>
+        <div class="row2"><select id="pd-set-sel" class="sel field"></select><button type="button" class="btn sm outline" id="pd-set-edit">세트 편집…</button></div>
+        <div id="pd-set-files" class="pd-media"></div>
+        <label class="pset-copies" id="pd-set-cwrap" hidden>부수 <input type="number" id="pd-set-copies" class="field" min="1" max="200" value="1"> <small>세트의 파일마다 이만큼</small></label>
+        <button type="button" class="btn sm outline" id="pd-set-run"><svg><use href="#i-print"/></svg>이 학습지 세트로 인쇄</button>
+      </div>
+      <div class="pd-actions">
+        <button type="button" class="btn filled" id="pd-print"><svg><use href="#i-print"/></svg>인쇄</button>
+        <button type="button" class="btn outline" id="pd-system" title="맥/윈도우 인쇄 창에서 세부 설정을 바꿔서 인쇄">시스템 인쇄 창…</button>
+        <button type="button" class="btn outline" id="pd-save">PDF로 저장</button>
+        <button type="button" class="btn outline" id="pd-open">PDF 앱으로 열기</button>
+        <button type="button" class="btn outline" id="pd-ws" title="문제 번호를 적으면 그 문제만 모아 새 PDF로">문제만 골라 새 학습지…</button>
+        <button type="button" class="btn" id="pd-close">닫기</button>
+      </div>
+    </div>
+    <div class="pd-right">
+      <div class="pd-tabs seg sm" id="pd-tabs"><button type="button" data-v="preview" class="on">미리보기</button><button type="button" data-v="pages">전체 쪽 <span id="pd-pages-n"></span></button><span class="sp"></span><span id="pd-pick-info"></span></div>
+      <div id="pd-preview-wrap"><canvas id="pd-preview"></canvas></div>
+      <div id="pd-pages" hidden></div>
+      <div id="pd-info"></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settingsDlg" class="dlg w560" aria-label="설정" autofocus>
+  <div class="st-head dlg-h"><h2>설정</h2><button type="button" class="btn icon sm" id="st-close" title="닫기 (Esc)"><svg><use href="#i-close"/></svg></button></div>
+  <div class="st-body dlg-b" id="st-body"></div>
+</dialog>
+<dialog id="setDlg" class="dlg w760" autofocus>
+  <form method="dialog" class="setd">
+    <div class="dlg-h"><h2>인쇄 세트</h2></div>
+    <div class="dlg-b">
+    <div class="row2"><select id="sd-sel" class="sel field"></select><button type="button" class="btn sm outline" id="sd-new">새 세트</button><button type="button" class="btn sm outline" id="sd-del">이 세트 삭제</button></div>
+    <label class="row-label">이름</label>
+    <input type="text" id="sd-name" class="field">
+    <table class="sd-rows"><thead><tr><th>파일</th><th>용지</th><th>부수</th><th>양면</th><th>2쪽 모아</th><th></th></tr></thead><tbody id="sd-body"></tbody></table>
+    <button type="button" class="btn sm" id="sd-add"><svg aria-hidden="true"><use href="#i-plus"/></svg>줄 추가</button>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn" id="sd-cancel">닫기</button><button type="button" class="btn filled" id="sd-save">저장</button></div>
+  </form>
+</dialog>
+
+<!-- PDF 모음함 -->
+<aside id="collect" hidden aria-label="PDF 모음함">
+  <div class="cl-resize" id="cl-resize" title="끌어서 창 너비 조절 (두 번 누르면 원래대로)"></div>
+  <div class="cl-head">
+    <h2>PDF 모음함</h2>
+    <button class="btn icon sm" id="cl-close" title="닫기 (Esc)"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="cl-folders" id="cl-folders"></div>
+  <div class="cl-mf cl-sec" id="cl-mf" data-sec="mf" hidden>
+    <div class="cl-sec-h">
+      <button type="button" class="cl-sec-t row" aria-expanded="false"><span class="chev"></span><span class="cl-sec-n">자동 저장·백업</span><span class="cl-sum" id="mf-sum"></span></button>
+    </div>
+    <div class="cl-sec-b">
+    <div class="mf-row2">
+      <label class="switch" title="수업 모드를 끝낼 때, 필기한 문제 화면들을 '학원 수업자료/수업 판서/년-월/월.일/파일_판서.pdf' 로 저장해요. 꺼도 문서의 필기 자체는 그대로 남아요."><input type="checkbox" id="class-ink"><span>수업 판서 PDF 자동 저장</span></label>
+      <span class="mf-bk" title="필기 기록을 구글 드라이브(없으면 iCloud·학원 수업자료)의 'ClassPDF 필기 백업' 폴더에 6시간마다·앱을 끌 때 복사해요 (최근 14개)">필기 백업 <b id="ink-backup-st">꺼짐</b> <button type="button" class="link" id="ink-backup-set">설정에서 바꾸기</button></span>
+      <span class="mf-where" id="ink-backup-where"></span>
+    </div>
+    </div>
+  </div>
+  <div class="cl-empty" id="cl-empty" hidden>
+    <p>학원 공유 폴더나 다운로드 폴더를 연결해 두면, 그 폴더에 <b>새로 들어오는 PDF</b>가 여기에 자동으로 모여요. 여러 개를 골라 한 번에 인쇄할 수 있어요.</p>
+    <button class="btn filled" id="cl-connect-big"><svg><use href="#i-folder-plus"/></svg>폴더 연결</button>
+  </div>
+  <div class="cl-bar" id="cl-bar">
+    <div class="seg sm" id="cl-filter">
+      <button type="button" data-v="all">전체 <span></span></button>
+      <button type="button" data-v="new">새로 온 것 <span></span></button>
+      <button type="button" data-v="unprinted">인쇄 안 한 것 <span></span></button>
+    </div>
+    <div class="seg sm" id="cl-view" title="목록으로 보기 / 굿노트처럼 폴더로 보기">
+      <button type="button" data-v="list">목록</button>
+      <button type="button" data-v="lib">폴더</button>
+    </div>
+  </div>
+  <div class="cl-listhead" id="cl-listhead">
+    <label class="chk"><input type="checkbox" id="cl-all"> <span id="cl-selcount">모두 선택</span></label>
+    <span class="cl-lh-r">
+      <button class="link" id="cl-select-new">새로 온 것만 고르기</button>
+      <select id="cl-sort" class="sel small" title="정렬 (인쇄도 이 순서로 나가요)">
+        <option value="recent">최근 들어온 순</option>
+        <option value="oldest">먼저 들어온 순</option>
+        <option value="name">이름순</option>
+      </select>
+    </span>
+  </div>
+  <ul id="cl-list"></ul>
+  <div id="cl-lib" hidden>
+    <div class="lib-crumbs" id="lib-crumbs"></div>
+    <div class="lib-grid" id="lib-grid"></div>
+  </div>
+  <div class="cl-split" id="cl-split" title="끌어서 목록과 아래 인쇄 칸 높이 조절 (두 번 누르면 원래대로)"><span></span></div>
+  <div class="cl-foot" id="cl-foot">
+    <div class="cl-sec" data-sec="print">
+    <button type="button" class="cl-sec-t row" aria-expanded="false"><span class="chev"></span><span class="cl-sec-n">인쇄 설정</span><span class="cl-sum" id="cl-psum"></span></button>
+    <div class="cl-sec-b">
+    <div class="cl-opts">
+      <div class="seg sm" id="cl-paper"></div>
+      <div class="seg sm" id="cl-nup">
+        <button type="button" data-v="1">1쪽</button>
+        <button type="button" data-v="2">2쪽 모아</button>
+      </div>
+    </div>
+    <div class="cl-opts">
+      <select id="cl-printer" class="sel small" title="프린터"></select>
+      <input type="number" id="cl-copies" min="1" max="999" value="1" title="매수">
+      <div class="seg sm" id="cl-sides">
+        <button type="button" data-v="one-sided">단면</button>
+        <button type="button" data-v="two-sided-long-edge">양면</button>
+      </div>
+    </div>
+    <label class="chk"><input type="checkbox" id="cl-ink"> 필기 함께</label>
+    <label class="chk"><input type="checkbox" id="cl-white"> 가림막 흰색으로 (학생용)</label>
+    <label class="chk" title="양면 인쇄 때 다음 파일이 앞 파일의 뒷면에 붙지 않게 빈 면을 넣어요"><input type="checkbox" id="cl-newsheet"> 파일마다 새 장에서 시작 (양면용)</label>
+    </div>
+    </div>
+    <div class="cl-actions">
+      <button class="btn filled" id="cl-print" disabled><svg><use href="#i-print"/></svg><span>골라서 한 번에 인쇄</span></button>
+      <button class="btn outline" id="cl-save" disabled title="고른 PDF들을 용지에 맞춰 하나의 PDF로 저장">하나의 PDF로 저장</button>
+      <button class="btn outline" id="cl-markprinted" disabled title="인쇄한 것으로 표시">인쇄함 표시</button>
+    </div>
+    <div class="cl-set cl-sec" id="cl-set" data-sec="set">
+      <button type="button" class="cl-sec-t row" aria-expanded="false" title="고른 파일의 학습지 폴더마다 세트대로 (문제지·정답지 따로 설정)"><span class="chev"></span><span class="cl-sec-n">학습지 세트로 인쇄</span><span class="cl-sum" id="cl-ssum"></span></button>
+      <div class="cl-sec-b">
+      <div class="row2"><select id="cl-set-sel" class="sel"></select><label class="pset-copies" id="cl-set-cwrap" hidden>부수 <input type="number" id="cl-set-copies" min="1" max="200" value="1"></label></div>
+      <button id="cl-set-run" disabled><svg><use href="#i-print"/></svg><span>고른 학습지 세트로 인쇄</span></button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div id="busy" hidden><img class="busy-inku" src="inku/search.svg" alt=""><div class="spinner"></div><span id="busy-msg">처리 중…</span></div>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="lib/sync-merge.js"></script>
+<script src="ios-native.js"></script>
+<script src="ios-folderlook.js"></script>
+<script src="ios-inku.js"></script>
+<script src="ios-scene.js"></script>
+<script src="ios-library.js"></script>
+<script src="ios-import.js"></script>
+<script src="ios-backup.js"></script>
+<script src="ios-gdrive.js"></script>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
