@@ -1,11 +1,11 @@
 {
-  "version": "1.19.4",
+  "version": "1.19.5",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.4.asar.gz",
-  "sha256": "dd936f9b02dc870a90aa6aa41a451bc9cbb3ef74dfe01f010f3400decb7da18a",
-  "sig": "abKJtoY/LFdKIm72VauRIpMGYdBCMmey10RYIppEtZ1V//1LA4qTamNWyDRDMi2xwdZNpYAsa/q7sAcQ9L2ACg==",
-  "notes": "수업 모드: 문제를 넘긴 뒤 쓴 필기가 옆으로 밀리던 것 고침 · 테이프 복습: 세로 화면 글자 밀림·정답 보기 늦음·모두 떼기 때 확대 풀림 고침.",
-  "at": "2026-12-07T23:52:03.143Z",
+  "asar": "app-1.19.5.asar.gz",
+  "sha256": "eaa0999a2e6aa60b7ee844db83ff1b208026692dd9b30723f99b39720056b8d1",
+  "sig": "EXzpv8NTfpYdSPrHEXcIF73SEo2IljV6CKboLNC2IF0RCCdF0nOVRu0jUJmDkOywL0bn+G5mTfUP0iQX3D69BQ==",
+  "notes": "그림 이름표 가리기: 줄마다 지시선이 따로 달린 이웃 이름표를 따로 가림, 저작권 줄·작은 동그라미 글자 빼기 · PDF 엔진을 옛 기기에서도 도는 판으로 바꿈.",
+  "at": "2026-12-10T04:49:15.390Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
