@@ -136,10 +136,13 @@ export function usage(days = 30) {
 
 async function channel(code) {
   const { RealtimeClient } = await import('./lib/realtime.mjs');
-  const client = new RealtimeClient(SB_URL.replace(/^http/, 'ws') + '/realtime/v1', { params: { apikey: SB_KEY } });
+  // (12/11) 폰을 잠갔다 켜면 방 서버 연결이 끊겨 있음 — 기본 다시 붙기 간격(1·2·5·10초)이 길어 다시 잇기까지 11초 넘게 걸렸음 → 0.5·1·2·3초
+  const client = new RealtimeClient(SB_URL.replace(/^http/, 'ws') + '/realtime/v1', { params: { apikey: SB_KEY }, reconnectAfterMs: (t) => [500, 1000, 2000][t - 1] || 3000 });
   const ch = client.channel('room:' + code, { config: { broadcast: { self: false, ack: false } } });
   return { client, ch };
 }
+// (12/11) 학생 인사에 '지금 잇는 중인 연결이 없음'(fresh)을 붙임 — 선생님이 앞서 보낸 제안을 학생이 못 받은 게 확실하면(폰을 잠갔다 켬) 8초 기다리지 않고 새로 제안
+const helloInfo = () => ({ fresh: !R || !R.pc || !['new', 'connecting', 'connected'].includes(R.pc.connectionState) });
 const send = (event, payload) => { try { R && R.ch && R.ch.send({ type: 'broadcast', event, payload: { ...payload, from: R.me } }); } catch {} };
 function setState(t) { if (R && R.ui) { R.ui.state.textContent = t; R.ui.root.dataset.state = t; } }
 
@@ -161,9 +164,10 @@ function makePeer() {
   pc.onconnectionstatechange = () => {
     if (!R || R.pc !== pc) return;
     const s = pc.connectionState;
-    if (s === 'connected') { setState('연결됨'); markOn(true); applyQuality(); }
-    else if (s === 'failed') { setState(hasTurn(R.ice) ? '연결하지 못했어요 — 인터넷 연결을 확인해 주세요 (다시 시도하는 중)' : '연결하지 못했어요 — 와이파이가 직접 연결을 막는 것 같아요'); markOn(false); }
-    else if (s === 'disconnected') { setState('상대가 나갔거나 끊겼어요'); R.ready = false; markOn(false); }
+    if (s === 'connected') { R.downAt = 0; setState('연결됨'); markOn(true); applyQuality(); }
+    else if ((s === 'failed' || s === 'disconnected') && !R.downAt) R.downAt = Date.now(); // (12/11) 끊긴 시각 — 잠깐 끊김(와이파이 흔들림)은 저절로 돌아오게 3초 기다렸다 다시 이음
+    if (s === 'failed') { setState(hasTurn(R.ice) ? '연결하지 못했어요 — 인터넷 연결을 확인해 주세요 (다시 시도하는 중)' : '연결하지 못했어요 — 와이파이가 직접 연결을 막는 것 같아요'); markOn(false); }
+    else if (s === 'disconnected') { setState('연결이 끊겼어요 — 다시 잇는 중'); R.ready = false; markOn(false); }
     paintMeter();
   };
   return pc;
@@ -199,16 +203,23 @@ async function onSignal(event, p) {
   if (!R || !p || p.from === R.me) return;
   try {
     if (event === 'hello' && R.role === 'teacher') {
-      if (R.pc && R.pc.connectionState === 'connected') { send('full', {}); return; } // 1대1 — 이미 한 명 있음
-      if (R.pc && R.pc.signalingState === 'have-local-offer') return; // 방금 보낸 제안의 답을 기다리는 중
+      // (12/11) 같은 학생이 다시 들어온 것(새로 고침·앱을 껐다 켬 — 이쪽은 아직 '연결됨'으로 알고 있음)이면 새로 이음, 다른 학생이면 '방이 찼어요'
+      if (R.pc && R.pc.connectionState === 'connected') { if (p.from !== R.peer) { send('full', { to: p.from }); return; } }
+      else if (R.pc && R.downAt && Date.now() - R.downAt < 3000 && p.from === R.peer && R.pc.connectionState === 'disconnected') return; // 잠깐 끊김 — 저절로 돌아오는지 조금 기다림
+      else if (R.pc && p.from === R.peer && !p.fresh && ['new', 'connecting'].includes(R.pc.connectionState) && Date.now() - (R.offerAt || 0) < 20000) return; // (12/11) 답은 왔고 아직 잇는 중(중계 서버를 거치면 몇 초) — 다시 제안하면 처음부터 다시라 기다림
+      else if (R.pc && R.pc.signalingState === 'have-local-offer' && Date.now() - (R.offerAt || 0) < 8000 && !(p.fresh && p.from === R.peer)) return; // 방금 보낸 제안의 답을 기다리는 중 (8초 넘게 답이 없으면 다시 · 그 학생이 '잇는 중인 연결 없음'이면 바로 다시)
       if (R.pc) { try { R.pc.close(); } catch {} }
+      R.peer = p.from; R.pend = []; R.downAt = 0;
       const pc = makePeer();
       wireData(pc.createDataChannel('ink'));
       setState('학생이 들어왔어요 — 연결 중');
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
-      send('offer', { sdp: pc.localDescription });
+      R.offerAt = Date.now();
+      send('offer', { sdp: pc.localDescription, to: p.from });
     } else if (event === 'offer' && R.role === 'student') {
+      if (p.to && p.to !== R.me) return; // 다른 학생에게 간 제안
       if (R.pc) { try { R.pc.close(); } catch {} }
+      R.downAt = 0; R.peer = p.from; R.pcAt = Date.now(); // 선생님
       const pc = makePeer();
       pc.ondatachannel = (e) => wireData(e.channel);
       await pc.setRemoteDescription(p.sdp);
@@ -220,10 +231,17 @@ async function onSignal(event, p) {
       await R.pc.setRemoteDescription(p.sdp);
       for (const c of R.pend.splice(0)) await R.pc.addIceCandidate(c).catch(() => {});
     } else if (event === 'ice') {
+      if (R.peer && p.from !== R.peer) return; // (12/11) 지금 잇는 상대 것만 (방이 찬 뒤 들어온 다른 학생 것 등)
       if (R.pc && R.pc.remoteDescription) await R.pc.addIceCandidate(p.c).catch(() => {}); else R.pend.push(p.c);
     } else if (event === 'full' && R.role === 'student') {
+      if (p.to && p.to !== R.me) return; // (12/11) 다른 학생에게 간 것 — 이미 연결된 학생 화면에 '방이 찼어요'가 뜨던 것
+      // 예전 선생님 앱('to' 없이 모두에게 보냄): 이미 이어져 있으면 내게 온 게 아님 (예전 앱 선생님 + 새 웹 학생이 섞인 수업)
+      if (!p.to && R.pc && R.pc.connectionState === 'connected') return;
       setState('방에 이미 다른 학생이 있어요');
+    } else if (event === 'knock' && R.role === 'student') {
+      if (!(R.pc && R.pc.connectionState === 'connected')) send('hello', helloInfo());
     } else if (event === 'bye') {
+      if (R.peer && p.from !== R.peer) return; // (12/11) 방이 차서 못 들어온 다른 학생이 나간 것 — 지금 수업과 상관없음
       setState(R.role === 'teacher' ? '학생이 나갔어요 — 다시 들어오면 이어져요' : '선생님이 방을 닫았어요');
       R.ui.root.classList.remove('has-remote'); R.ui.remote.srcObject = null; R.ready = false;
     }
@@ -231,7 +249,7 @@ async function onSignal(event, p) {
 }
 
 // ---------- 문서 맞추기 ----------
-const docSig = () => (S.pdf && S.sizes ? { name: S.name || '문서.pdf', pages: S.sizes.length } : null);
+const docSig = () => (S.pdf && S.sizes ? { name: S.name || (window.__i18n && window.__i18n.isEn ? 'Document.pdf' : '문서.pdf'), pages: S.sizes.length } : null);
 const sameDoc = (d) => { const m = docSig(); return !!(m && d && m.name === d.name && m.pages === d.pages); };
 /** 선생님: 지금 연 문서를 알림 */
 function offerDoc() {
@@ -305,9 +323,9 @@ async function saveReceived() {
       return;
     }
     const { docs } = await P.paths();
-    const dir = docs + '/받은 수업 자료';
+    const dir = docs + (window.__i18n && window.__i18n.isEn ? '/Received class materials' : '/받은 수업 자료'); // (12/11) 영어판은 폴더 이름도 영어
     await P.mkdir({ path: dir }).catch(() => {});
-    const safe = String(rx.name || '문서.pdf').replace(/[\/\\:*?"<>|]/g, '_');
+    const safe = String(rx.name || (window.__i18n && window.__i18n.isEn ? 'Document.pdf' : '문서.pdf')).replace(/[\/\\:*?"<>|]/g, '_');
     const stem = safe.replace(/\.pdf$/i, '');
     let path = `${dir}/${stem}.pdf`;
     for (let k = 2; k < 50 && native.exists && await native.exists(path); k++) path = `${dir}/${stem} (${k}).pdf`;
@@ -595,6 +613,7 @@ async function toggleRec() {
     toast('녹화를 시작했어요 — 학생 화면에도 녹화 중이라고 보여요', false, 2600);
   } finally { recBusy = false; }
 }
+window.addEventListener('room-rec-fail', () => { if (recOn()) toggleRec(); });
 function recUi(onv) {
   if (!R || !R.ui.recBtn) return;
   clearInterval(R.recT);
@@ -664,8 +683,12 @@ function buildUi(role, code) {
 
 async function start(role, code) {
   if (R) return;
-  R = { role, code, me: Math.random().toString(36).slice(2, 10), pend: [], dirty: new Set(), full: new Set(), snap: new Map(), rest: new Map(), base: new Map(), sent: new Map(), frags: new Map(), follow: true, ready: false, acc: { s: 0, r: 0 }, cur: { s: 0, r: 0 }, onMs: 0, onAt: 0, rtt: 0, loss: 0, lost0: 0, got0: 0, relay: false, relayEver: false };
+  // (12/11) 학생은 기기마다 같은 이름표 — 새로 고침·앱을 다시 켜도 선생님이 '같은 학생이 다시 들어옴'으로 알아봄
+  let me = Math.random().toString(36).slice(2, 10);
+  if (role === 'student') { try { const k = sessionStorage.getItem('roomMe') || localStorage.getItem('roomMe'); if (/^[a-z0-9]{6,12}$/.test(k || '')) me = k; else localStorage.setItem('roomMe', me); } catch { /* 그대로 */ } }
+  R = { role, code, me, pend: [], dirty: new Set(), full: new Set(), snap: new Map(), rest: new Map(), base: new Map(), sent: new Map(), frags: new Map(), follow: true, ready: false, acc: { s: 0, r: 0 }, cur: { s: 0, r: 0 }, onMs: 0, onAt: 0, rtt: 0, loss: 0, lost0: 0, got0: 0, relay: false, relayEver: false };
   R.ui = buildUi(role, code);
+  awake(true);
   R.statT = setInterval(statsTick, 2000);
   if (role === 'teacher') setNote('학생에게 방 번호나 링크를 알려 주세요 — 앱이 없으면 링크로 브라우저에서 들어와요', [['링크 복사', () => copyText(joinLink(code), '링크')], ['QR', () => showQr(code)]]);
   else setNote('');
@@ -681,16 +704,49 @@ async function start(role, code) {
   try {
     const { client, ch } = await channel(code);
     R.client = client; R.ch = ch;
-    for (const ev of ['hello', 'offer', 'answer', 'ice', 'bye', 'full']) ch.on('broadcast', { event: ev }, (m) => onSignal(ev, m.payload));
+    for (const ev of ['hello', 'offer', 'answer', 'ice', 'bye', 'full', 'knock']) ch.on('broadcast', { event: ev }, (m) => onSignal(ev, m.payload));
     ch.subscribe((status) => {
       if (!R) return;
       if (status === 'SUBSCRIBED') {
-        if (role === 'student') { setState('선생님을 기다리는 중'); send('hello', {}); R.helloT = setInterval(() => { if (R && (!R.pc || R.pc.connectionState !== 'connected')) send('hello', {}); }, 4000); }
-        else setState('학생을 기다리는 중');
+        // (12/11) 방 서버에 다시 붙을 때도(와이파이가 바뀌면 다시 SUBSCRIBED) 불림 — 연결돼 있으면 상태 글은 그대로, 인사 반복은 하나만
+        const on = R.pc && R.pc.connectionState === 'connected';
+        if (role === 'student') {
+          if (!on) { setState('선생님을 기다리는 중'); send('hello', helloInfo()); }
+          clearInterval(R.helloT);
+          // 끊겼으면 다시 인사 → 선생님이 새로 이음. 잠깐 끊김(3초 안)은 저절로 돌아오게 기다림
+          //  (12/11) 제안을 받아 잇는 중(new·connecting)이면 20초까지는 기다림(그 전에 'failed' 가 되면 바로) — 중계 서버를 거치는 연결이 몇 초 걸리는데 그 사이 인사하면 선생님이 처음부터 다시 이었음
+          R.helloT = setInterval(() => {
+            if (!R) return;
+            const st = R.pc ? R.pc.connectionState : '';
+            const go = !R.pc || st === 'failed' || st === 'closed' || (st === 'disconnected' && (!R.downAt || Date.now() - R.downAt >= 3000)) || ((st === 'new' || st === 'connecting') && Date.now() - (R.pcAt || 0) >= 20000);
+            if (go) send('hello', helloInfo());
+          }, 2500);
+        } else if (!on) { setState('학생을 기다리는 중'); send('knock', {}); } // (12/11) 선생님이 다시 붙음(앱을 잠갔다 켬) → 기다리는 학생이 바로 인사하게
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setState('방 서버에 닿지 못했어요 — 인터넷을 확인해 주세요');
     });
   } catch (err) { setState('방 서버에 닿지 못했어요: ' + (err && err.message || err)); }
 }
+// (12/11) 방에 있는 동안 화면이 꺼지지 않게 — 폰은 30초~1분 손대지 않으면 화면이 꺼지고 그러면 수업이 끊김(선생님 말만 듣는 학생).
+//  앱: 네이티브 화면 켜 두기(수업 모드와 같은 것), 브라우저: Screen Wake Lock(사파리 16.4+·크롬). 화면이 다시 보이면 다시 잡음(브라우저는 숨으면 풀림)
+let wakeL = null;
+function awake(on) {
+  const nv = window.native;
+  if (nv && nv.setRoomAwake) { nv.setRoomAwake(on).then((ok) => { if (!ok) webAwake(on); }, () => webAwake(on)); return; }
+  webAwake(on);
+}
+function webAwake(on) {
+  if (!on) { try { wakeL && wakeL.release(); } catch { /* 이미 풀림 */ } wakeL = null; return; }
+  if (navigator.wakeLock && document.visibilityState === 'visible' && !(wakeL && !wakeL.released)) navigator.wakeLock.request('screen').then((l) => { if (R) wakeL = l; else Promise.resolve(l.release()).catch(() => {}); }).catch(() => {});
+}
+// (12/11) 화면이 다시 보이거나 인터넷이 돌아오면 바로: 방 서버에 다시 붙고, 학생은 끊겨 있으면 곧장 인사(2.5초 기다리지 않음)
+function wake() {
+  if (R && document.visibilityState === 'visible') awake(true);
+  if (!R || !R.client) return;
+  try { if (!R.client.isConnected()) R.client.connect(); } catch { /* 다음 시도에 */ }
+  if (R.role === 'student' && !(R.pc && R.pc.connectionState === 'connected')) send('hello', helloInfo());
+}
+window.addEventListener('online', wake);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
 export function leave() {
   if (!R) return;
   const r = R;
@@ -698,6 +754,7 @@ export function leave() {
   if (recOn()) { try { dcSend({ t: 'rec', on: false }); } catch {} stopRoomRec().then(recSaved).catch(() => {}); }
   clearInterval(r.recT);
   R = null;
+  awake(false);
   clearInterval(r.helloT); clearInterval(r.statT); clearTimeout(r.flushT);
   try { logSession(r); } catch {}
   try { r.pc && r.pc.close(); } catch {}

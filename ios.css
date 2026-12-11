@@ -769,6 +769,28 @@ html.ios.lib-home #laser, html.ios.lib-home #vanish { display: none; }
 .ik-heart { position: absolute; z-index: 5; pointer-events: none; width: 12px; height: 12px; background: #FF8FA3; opacity: 0; }
 .ik-heart::before, .ik-heart::after { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: inherit; }
 .ik-heart::before { left: 0; top: -6px; } .ik-heart::after { left: 6px; top: 0; }
+/* 12/10 밤: 감정 표시 · 말풍선 색 · 몸짓 */
+.ik-fx { position: absolute; z-index: 6; pointer-events: none; width: calc(26px * var(--s, 1)); height: calc(26px * var(--s, 1)); display: grid; place-items: center; transform: translate(-50%, -50%); }
+.ik-fx svg { width: 100%; height: 100%; overflow: visible; }
+.ik-fx b { font: 800 calc(22px * var(--s, 1))/1 -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2B3A75; text-shadow: 0 1px 0 #fff, 0 0 6px rgba(255,255,255,.8); }
+.ik-fx-note b, .ik-fx-note2 b { color: #6455DA; }
+.ik-fx-q b { color: #6455DA; } .ik-fx-bang b { color: #FF4D5E; }
+.ik-say[data-tone=warm] { background: #FFF0F3; color: #C2405A; } .ik-say[data-tone=warm]::after { border-top-color: #FFF0F3; }
+.ik-say[data-tone=grump] { background: #FFF4F0; color: #D2452F; box-shadow: 0 4px 14px rgba(210, 69, 47, .2), 0 0 0 1.5px #FFB4A6 inset; } .ik-say[data-tone=grump]::after { border-top-color: #FFF4F0; }
+.ik-say[data-tone=sad] { background: #EEF7FF; color: #2F6AA8; } .ik-say[data-tone=sad]::after { border-top-color: #EEF7FF; }
+.ik-say[data-tone=sleep] { background: #F1F0FB; color: #6E6A9E; font-weight: 600; } .ik-say[data-tone=sleep]::after { border-top-color: #F1F0FB; }
+.ik-say.side[data-tone=warm]::after { border-top-color: transparent; border-right-color: #FFF0F3; } .ik-say.side.left[data-tone=warm]::after { border-right-color: transparent; border-left-color: #FFF0F3; }
+.ik-say.side[data-tone=grump]::after { border-top-color: transparent; border-right-color: #FFF4F0; } .ik-say.side.left[data-tone=grump]::after { border-right-color: transparent; border-left-color: #FFF4F0; }
+.ik-say.side[data-tone=sad]::after { border-top-color: transparent; border-right-color: #EEF7FF; } .ik-say.side.left[data-tone=sad]::after { border-right-color: transparent; border-left-color: #EEF7FF; }
+.ik-say.side[data-tone=sleep]::after { border-top-color: transparent; border-right-color: #F1F0FB; } .ik-say.side.left[data-tone=sleep]::after { border-right-color: transparent; border-left-color: #F1F0FB; }
+.ik-kick .ik-legs { transform-origin: 0px 66px; animation: ik-kick .14s ease-in-out 4 alternate; }
+@keyframes ik-kick { from { transform: rotate(-6deg) translateY(-2px); } to { transform: rotate(6deg); } }
+.ik-scared .ik-legs { transform-origin: 0px 66px; animation: ik-flail .2s ease-in-out infinite alternate; }
+@keyframes ik-flail { from { transform: rotate(-9deg) scaleY(1.04); } to { transform: rotate(9deg) scaleY(.97); } }
+.ik-scrib .ik-arm { animation: ik-scrib .16s ease-in-out 8 alternate; }
+@keyframes ik-scrib { from { transform: rotate(-14deg); } to { transform: rotate(6deg) translateY(2px); } }
+.ik-hi .ik-arm { animation: ik-hi .3s ease-in-out 5 alternate; }
+@keyframes ik-hi { from { transform: rotate(-22deg); } to { transform: rotate(10deg); } }
 
 /* 계절 배너 속 물건과 놀기 (12/10) — ios-scene.js */
 .scn { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; contain: strict; }

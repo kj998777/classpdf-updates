@@ -50,7 +50,7 @@ import { setupCollect, openCollect, closeCollect, isCollectOpen } from './collec
 import { setupSettings, openSettings } from './settings.mjs';
 import { annSaveFailed, annSaveOk, noteDirty } from './safety.mjs';
 import { setupJump, warmUp, jump } from './jump.mjs';
-import { docTexts, grayPage, prewarmScan } from './scanread.mjs';
+import { docTexts, grayPage, prewarmScan, nativeGrayOk, eachGray } from './scanread.mjs';
 import { setupPresent, openPresentMenu } from './present.mjs';
 import { setupWorksheet, openWorksheetDialog, makeWorksheet } from './worksheet.mjs';
 import { gate } from './plan.mjs';
@@ -1277,12 +1277,12 @@ async function detectProblems(pagesOverride) {
     if (!anchors) {
       // 글자 인식이 안 되면: 그림에서 단 왼쪽 끝의 "번호." 을 찾고 과목별로 번호 매김
       const per = [];
-      for (let i = 0; i < S.sizes.length; i++) {
+      // (12/11 속도) 기기 엔진이 그린 쪽 그림으로, 다음 두 쪽을 미리 (스캔 쪽을 pdf.js 로 풀면 쪽마다 몇 초)
+      await eachGray(S.sizes.map((_, i) => i), (i, g) => {
         $('#busy-msg').textContent = `스캔본 문제 번호 찾는 중… ${i + 1}/${S.sizes.length}쪽`;
-        const g = await pageGray(await S.pdf.getPage(i + 1), 1000);
         if (pages.includes(i)) grays.set(i, g);
         per.push(scannedAnchors(g.gray, g.w, g.h));
-      }
+      });
       anchors = numberScannedAnchors(per);
     }
     scanAnchorCache = { v: S.docVersion, anchors };
@@ -1302,7 +1302,14 @@ async function detectProblems(pagesOverride) {
         ahead.delete(i);
         regs = anchors[i].length ? regionsFromAnchors(g.gray, g.w, g.h, anchors[i], { scanned: true, items: (doc.texts && doc.texts[i] && doc.texts[i].items) || null }) : [];
       } else if (anchors[i].length) {
-        const { gray, w, h } = await pageGray(await S.pdf.getPage(i + 1), 1000);
+        // (12/11 속도) 아이패드: 글자 PDF 도 기기 엔진이 그린 쪽 그림으로 + 다음 두 쪽을 미리 (웹뷰의 pdf.js 는 화면 스레드에서 한 쪽씩 그림)
+        //  맥은 pdf.js 가 글자 쪽을 더 빨리 그림(쪽당 0.06초, 재 봄) → 그대로. 기기 엔진이 없으면(윈도우·안드로이드·쪽 편집 뒤) pdf.js 로 한 쪽씩
+        let gg;
+        if (nativeGrayOk() && (window.native.platform === 'ios' || window.__grayTextNative)) {
+          for (let k = qi; k < Math.min(pages.length, qi + 3); k++) if (anchors[pages[k]].length) grayAt(pages[k]);
+          gg = await grayAt(i); ahead.delete(i);
+        } else gg = await pageGray(await S.pdf.getPage(i + 1), 1000);
+        const { gray, w, h } = gg;
         regs = regionsFromAnchors(gray, w, h, anchors[i], { items: (doc.texts && doc.texts[i] && doc.texts[i].items) || null });
       } else regs = [];
       S.ann[i].regions = regs.map((r) => ({ id: uid(), x: r.x, y: r.y, w: r.w, h: r.h, ...(r.n ? { n: r.n } : {}), ...(r.label ? { label: r.label } : {}), ...(r.sec ? { sec: r.sec } : {}) }));

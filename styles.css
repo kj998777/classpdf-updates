@@ -2026,10 +2026,11 @@ html[data-skin=space][data-theme=dark] { --bg: #0E0B2E; --panel: #16123C; --pane
 .room-v video { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; background: #111; object-fit: cover; }
 .room-v .room-local { position: absolute; right: 6px; bottom: 6px; width: 34%; border-radius: 8px; box-shadow: 0 0 0 2px var(--panel); transform: scaleX(-1); }
 .liveroom:not(.has-remote) .room-remote { opacity: .35; }
-.room-h { display: flex; align-items: center; gap: 8px; }
+.room-h { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; } /* (12/11) 영어 'My room' + 번호 + 'Recording' 이 좁은 판에서 번호가 두 줄로 갈라지던 것 */
+.room-h b { white-space: nowrap; }
 .room-h b { font-size: 15px; }
-.room-code { font: 700 16px/1 ui-monospace, Menlo, monospace; letter-spacing: .06em; padding: 5px 9px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); -webkit-user-select: text; user-select: text; }
-.room-recb { font: 700 11px/1 system-ui, sans-serif; color: #fff; background: #d93a3a; padding: 4px 7px; border-radius: 999px; margin-left: auto; animation: room-rec-blink 1.6s ease-in-out infinite; }
+.room-code { white-space: nowrap; font: 700 16px/1 ui-monospace, Menlo, monospace; letter-spacing: .06em; padding: 5px 9px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); -webkit-user-select: text; user-select: text; }
+.room-recb { white-space: nowrap; font: 700 11px/1 system-ui, sans-serif; color: #fff; background: #d93a3a; padding: 4px 7px; border-radius: 999px; margin-left: auto; animation: room-rec-blink 1.6s ease-in-out infinite; }
 .liveroom.recording { box-shadow: 0 10px 30px rgb(0 0 0 / .22), 0 0 0 2px #d93a3a; }
 .room-rec { color: #d93a3a; }
 .liveroom.recording .room-rec { background: #d93a3a; color: #fff; border-color: #d93a3a; font-variant-numeric: tabular-nums; }
@@ -2086,13 +2087,19 @@ html[data-skin=space][data-theme=dark] { --bg: #0E0B2E; --panel: #16123C; --pane
   .liveroom { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; top: calc(max(8px, env(safe-area-inset-top)) + 52px); display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 10px; padding: 8px; border-radius: 14px; align-items: start; }
   .liveroom > .room-v { grid-row: 1 / span 4; grid-column: 1; }
   .liveroom > :not(.room-v):not(.room-fold) { grid-column: 2; min-width: 0; }
-  .liveroom > .room-btns { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .liveroom > .room-btns .btn { flex: 0 0 auto; white-space: nowrap; }
+  /* (12/11) 버튼은 줄을 바꿔 모두 보이게 — 옆으로 밀어야 보이던 '나가기'·'따라가기'·'손가락' (아이폰 SE 에서 넷이 화면 밖) */
+  .liveroom > .room-btns { grid-column: 1 / -1; flex-wrap: wrap; gap: 5px; }
+  .liveroom > .room-btns .btn { flex: 0 0 auto; white-space: nowrap; font-size: 12px; min-height: 32px; padding: 4px 10px; }
   .room-h b { font-size: 14px; } .room-code { font-size: 14px; padding: 4px 7px; }
   .room-state, .room-note { font-size: 12px; }
   .room-note { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .liveroom.folded { left: auto; width: 104px; display: flex; }
   .room-fold { left: auto; right: -6px; top: -8px; }
+}
+/* (12/11) 가로로 눕힌 폰: 판이 화면 아래로 넘쳐 버튼을 못 누르던 것 → 높이를 화면 안으로, 넘치면 판 안에서 굴림 */
+@media (max-height: 520px) and (min-width: 601px) {
+  .liveroom { top: calc(max(6px, env(safe-area-inset-top)) + 46px); max-height: calc(100vh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; gap: 6px; padding: 8px; }
+  .liveroom .room-btns .btn { font-size: 12px; min-height: 30px; padding: 3px 9px; }
 }
 /* 학생 웹 참여 (12/10, webjoin.js) — 앱 기능은 숨기고 받은 자료 보기 + 같이 쓰기만 */
 html.webjoin #sidebar, html.webjoin #side-tabs { display: none !important; }
@@ -2114,6 +2121,11 @@ html.webjoin #toolbar .doc-title { max-width: 60vw; }
 #wj .wj-in:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 #wj .wj-go { height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent, #fff); font-size: 17px; font-weight: 700; cursor: pointer; }
 #wj .wj-go:disabled { opacity: .45; cursor: default; }
+#wj .wj-inapp { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+#wj .wj-inapp[hidden] { display: none; }
+#wj .wj-inapp p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+#wj .wj-ext { height: 44px; border: 0; border-radius: 12px; background: var(--text); color: var(--panel); font-size: 15px; font-weight: 700; cursor: pointer; }
+#wj .wj-ext[hidden] { display: none; }
 #wj .wj-err { margin: 0; color: var(--danger, #c62828); font-size: 14px; line-height: 1.45; }
 #wj .wj-notes { margin: 4px 0 0; padding: 0 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; gap: 3px; }
 #wj .wj-foot { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; border-top: 1px solid var(--line); padding-top: 10px; }

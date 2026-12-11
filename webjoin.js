@@ -26,6 +26,7 @@
         <input class="wj-in" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="방 번호 6자리">
         <button class="wj-go" type="button">들어가기</button>
         <p class="wj-err" role="alert" hidden></p>
+        <div class="wj-inapp" hidden><p></p><button class="wj-ext" type="button" hidden>다른 브라우저로 열기</button></div>
         <ul class="wj-notes">
           <li>설치 없이 이 브라우저에서 바로 수업해요.</li>
           <li>들어가면 카메라·마이크를 써도 되는지 물어요. 허용해야 선생님과 이야기할 수 있어요.</li>
@@ -56,6 +57,17 @@
         show(); err.textContent = (e && e.message) || String(e); err.hidden = false;
       } finally { go.disabled = digits().length !== 6; }
     });
+    // (12/11) 카카오톡·네이버·인스타그램 같은 앱 안 브라우저: 카메라·마이크·영상 연결이 막히는 일이 많음 → 바깥 브라우저로 열자고 알림
+    //  카카오톡은 바깥 브라우저로 여는 주소(kakaotalk://web/openExternal)가 있어 단추 하나로
+    const ua = navigator.userAgent || '';
+    const kakao = /KAKAOTALK/i.test(ua);
+    const inapp = kakao || /NAVER\(inapp|Instagram|FBAN|FBAV|\bLine\/|BAND\/|everytimeApp|DaumApps|; wv\)/i.test(ua);
+    if (inapp) {
+      const box = root.querySelector('.wj-inapp'), ext = root.querySelector('.wj-ext');
+      box.querySelector('p').textContent = kakao ? '카카오톡 안에서 열렸어요 — 카메라·마이크가 안 될 수 있어요. 사파리·크롬 같은 브라우저로 열어 주세요.' : '앱 안 브라우저에서 열렸어요 — 카메라·마이크가 안 될 수 있어요. 오른쪽 위(또는 아래) 메뉴의 ‘다른 브라우저로 열기’를 눌러 주세요.';
+      if (kakao) { ext.hidden = false; ext.addEventListener('click', () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }); }
+      box.hidden = false;
+    }
     if (!code0) setTimeout(() => inp.focus(), 300);
   }
   function show() { build(); root.hidden = false; }

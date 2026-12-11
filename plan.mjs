@@ -76,13 +76,17 @@ export function lockedDialog(feature, r = check(feature)) {
     <div class="dlg-b"><p class="plan-desc"></p><p class="plan-why"></p></div>
     <div class="dlg-f"><button class="btn lg" data-a="no">닫기</button><button class="btn lg filled pri" data-a="plans">플랜 보기</button></div></div>`;
   const theme = f.plan.startsWith('th_'), live = f.plan === 'live';
+  // (12/11) 가격은 스토어가 알려 준 값(나라별 통화) — 못 받았으면 정해 둔 원화 값
+  const price = (k) => { try { const St = window.__store; if (St && St.available()) return St.priceOf(k); } catch { /* 아래 */ } return PRICE_HINT[k]; };
+  const en = !!(window.__i18n && window.__i18n.isEn);
+  const liveP = (k, per) => { const v = price(k); if (/^[월연]/.test(v)) return v; return en ? `${v}/${per === '월' ? 'month' : 'year'}` : `${per} ${v}`; }; // (12/11) 영어판은 '$4.99/month'
   bg.querySelector('#plan-t').textContent = r.trial ? `${f.name} 맛보기를 다 썼어요` : theme ? `${f.name}의 테마예요` : live ? '실시간 수업은 구독으로 열어요' : addon ? `${f.name}${josa(f.name)} ${plan}에 들어 있어요` : `${f.name}${josa(f.name)} ${plan} 플랜 기능이에요`;
   // (12/10) 맛보기를 다 썼을 때: 먼저 '써 본 만큼 아낀 것'을 보여 주고, 그다음 플랜
   bg.querySelector('.plan-desc').textContent = r.trial && f.value ? f.value(f.trial.n) : f.desc;
   bg.querySelector('.plan-why').textContent = r.trial
     ? `무료로는 ${f.trial.what} 써 볼 수 있어요. ${plan} 또는 ${both} 플랜이면 제한 없이, 한 번 사면 계속 써요.`
-    : theme ? `${plan} ${PRICE_HINT[f.plan]} · 한 번 사면 계속 써요. 지금 있는 테마와 앞으로 나올 테마를 모두 쓰려면 '테마 전체'(${PRICE_HINT.themes}). 잉쿠 테마와 기본 테마·폴더 꾸미기는 늘 무료예요.`
-    : live ? `${PRICE_HINT.live_m} · ${PRICE_HINT.live_y}. ${PLAN_NAME.class}(또는 ${both}) 플랜을 사면 3개월 동안 무료예요. 학생은 방 번호로 늘 무료로 들어와요.`
+    : theme ? `${plan}: ${price(f.plan)} · 한 번 사면 계속 써요. 지금 있는 테마와 앞으로 나올 테마를 모두 쓰려면 '테마 전체'(${price('themes')}). 잉쿠 테마와 기본 테마·폴더 꾸미기는 늘 무료예요.`
+    : live ? `${liveP('live_m', '월')} · ${liveP('live_y', '연')}. ${PLAN_NAME.class}(또는 ${both}) 플랜을 사면 3개월 동안 무료예요. 학생은 방 번호로 늘 무료로 들어와요.`
     : addon ? `${plan}${josa(plan)} 플랜과 따로예요. 한 번 사면 계속 써요. 기본 테마와 폴더 꾸미기는 늘 무료예요.`
     : `${plan} 또는 ${both} 플랜에 들어 있어요. 한 번 사면 계속 써요. 지금까지 만든 것은 무료에서도 그대로 보여요.`;
   document.body.appendChild(bg);

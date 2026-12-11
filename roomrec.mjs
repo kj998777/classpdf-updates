@@ -6,6 +6,7 @@
 //   브라우저(시험용)는 파일을 받아 갈 수 있게 링크만
 // - 녹화를 켜면 학생 화면에도 '녹화 중'이 보임 (room.mjs 가 알림)
 import { toast, S, on } from './core.mjs';
+import { isEn } from './i18n.mjs';
 import { composeStage } from './stagecap.mjs';
 import { strokeOps, strokesOps, coverOps, drawOps } from './lib/inkops.mjs';
 
@@ -151,15 +152,16 @@ export async function startRoomRec(io) {
   catch (err) { try { ac && ac.close(); } catch {} toast('녹화를 시작하지 못했어요: ' + (err && err.message || err), true); return false; }
   const type = mr.mimeType || mime || 'video/mp4';
   const ext = /webm/.test(type) ? 'webm' : 'mp4';
-  const name = '실시간 수업' + (io.name ? ' ' + String(io.name).replace(/\.pdf$/i, '') : '');
+  const name = (isEn ? 'Live class' : '실시간 수업') + (io.name ? ' ' + String(io.name).replace(/\.pdf$/i, '') : ''); // (12/11) 영어판은 파일 이름도 영어
   let id = null, path = null;
   if (native.recStart) { try { const r = await native.recStart({ name, pdf: S.path || null, ext, startedAt: Date.now(), mime: type }); id = r.id; path = r.path; } catch {} }
-  rec = { mr, cv, ctx, ac, dest, srcs, io, id, path, type, ext, name, parts: [], q: Promise.resolve(), t0: performance.now(), chapters: [], bytes: 0 };
+  rec = { mr, cv, ctx, ac, dest, srcs, io, id, path, type, ext, name, parts: [], q: Promise.resolve(), t0: performance.now(), chapters: [], bytes: 0, fail: 0 };
   const r0 = rec;
   mr.ondataavailable = (e) => {
     if (!e.data || !e.data.size) return;
     const r = r0; // 끝낼 때 마지막 조각은 rec 를 비운 뒤에 옴 → 이 녹화 것을 붙잡아 둠
-    if (r.id) r.q = r.q.then(async () => { try { r.bytes = await native.recChunk(r.id, new Uint8Array(await e.data.arrayBuffer())) || r.bytes; } catch (err) { console.error(err); } });
+    // (12/11) 파일에 못 쓰면(저장 공간이 다 참 등) 한 번 알리고 녹화를 멈춤 — 예전엔 조용히 빈 녹화가 이어졌음
+    if (r.id) r.q = r.q.then(async () => { try { const n = await native.recChunk(r.id, new Uint8Array(await e.data.arrayBuffer())); if (n === false) throw new Error('쓰기 실패'); r.bytes = n || r.bytes; } catch (err) { console.error(err); if (!r.fail++) { toast('녹화 파일에 쓰지 못하고 있어요 — 기기 저장 공간을 확인해 주세요. 여기까지 저장하고 녹화를 멈출게요', true, 6000); window.dispatchEvent(new Event('room-rec-fail')); } } });
     else r.parts.push(e.data);
   };
   rec.iv = setInterval(draw, Math.round(1000 / FPS));

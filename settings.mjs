@@ -533,7 +533,7 @@ async function build0() {
         // (12/10) 출시 기념가: 원화 가격이면 정가를 줄 그어 같이 보여 줌
         const pr = store.priceOf(k), krw = /₩|원/.test(pr), sale = LAUNCH_SALE && krw && LIST_PRICE[k];
         const sm = el('small', '', have ? '갖고 있어요' : '');
-        if (!have) { if (sale) { sm.append(el('s', 'st-list', LIST_PRICE[k]), ' '); } sm.append(pr + (sale ? ' 출시 기념가' : '') + ' · 한 번 사면 계속'); }
+        if (!have) { if (sale) { sm.append(el('s', 'st-list', /^₩/.test(pr.trim()) ? '₩' + LIST_PRICE[k].replace('원', '') : LIST_PRICE[k]), ' '); } sm.append(pr + (sale ? ' 출시 기념가' : '') + ' · 한 번 사면 계속'); } // (12/11) 정가도 스토어 가격과 같은 꼴(₩6,600 이면 ₩9,900)
         b.append(el('b', '', PLAN_NAME[k]), sm);
         b.disabled = have || (k !== 'both' && st.plan === 'both');
         b.onclick = async () => { b.disabled = true; await store.buy(k); build(); };

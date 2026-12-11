@@ -1,7 +1,7 @@
 // 문제 번호로 바로 가기 — "12" → 12번 문제, "5쪽" / "p5" → 5쪽
 import { S, $, toast, pageGray, pageText } from './core.mjs';
 import { scannedAnchors, numberScannedAnchors } from './lib/detect.mjs';
-import { docTexts } from './scanread.mjs';
+import { docTexts, eachGray } from './scanread.mjs';
 import { SEC_SHORT } from './lib/detect.mjs';
 import { scrollToRect, scrollToPage } from './viewer.mjs';
 import { isClassMode, classGoto, classGotoPage } from './classmode.mjs';
@@ -22,11 +22,12 @@ async function textAnchors() {
       // 글자 인식이 안 되면 그림에서 번호 찾기 (처음 한 번만 몇 초 걸림)
       toast('스캔본이라 그림에서 문제 번호를 읽는 중이에요…', false, 4000);
       const per = [];
-      for (let i = 0; i < S.sizes.length; i++) {
-        if (cache.v !== v) return [];
-        const g = await pageGray(await S.pdf.getPage(i + 1), 1000);
+      let gone = false;
+      await eachGray(S.sizes.map((_, i) => i), (i, g) => {
+        if (cache.v !== v) { gone = true; return false; }
         per.push(scannedAnchors(g.gray, g.w, g.h));
-      }
+      });
+      if (gone) return [];
       a = numberScannedAnchors(per);
     }
     if (cache.v === v) cache.anchors = a;

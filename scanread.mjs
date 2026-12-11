@@ -18,11 +18,13 @@ async function pool(n, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, n) }, async () => { while (next < n) { const k = next++; out[k] = await fn(k); } }));
   return out;
 }
-/** 한 번에 limit 개까지만 도는 줄 (먼저 넣은 것부터) */
+/** 한 번에 limit 개까지만 도는 줄 (먼저 넣은 것부터). low 로 넣은 일은 보통 일이 없을 때만 돌고, promote(약속) 하면 맨 앞으로 */
 function limiter(limit) {
-  let run = 0; const q = [];
-  const pump = () => { while (run < limit && q.length) { const [fn, res, rej] = q.shift(); run++; Promise.resolve().then(fn).then(res, rej).finally(() => { run--; pump(); }); } };
-  return (fn) => new Promise((res, rej) => { q.push([fn, res, rej]); pump(); });
+  let run = 0; const q = [], lo = [];
+  const pump = () => { while (run < limit && (q.length || lo.length)) { const t = q.length ? q.shift() : lo.shift(); run++; Promise.resolve().then(t.fn).then(t.res, t.rej).finally(() => { run--; pump(); }); } };
+  const sem = (fn, low = false) => { const t = { fn }; const p = new Promise((res, rej) => { t.res = res; t.rej = rej; }); p.task = t; (low ? lo : q).push(t); pump(); return p; };
+  sem.promote = (p) => { const k = p && p.task ? lo.indexOf(p.task) : -1; if (k >= 0) { lo.splice(k, 1); q.unshift(p.task); pump(); } };
+  return sem;
 }
 // (12/07 속도) 아이패드: 네이티브가 PDF 쪽을 바로 그려서 읽음 (그림을 웹으로 가져와 PNG 로 되돌려 보내지 않음). 디스크 파일 그대로일 때만(쪽 편집 전)
 const OCR_NW = 2000; // 예전 길에서 쪽 그림이 실제로 만들어지던 가로 크기 (viewer.mjs nativeFull: 400 단위 올림)
@@ -42,7 +44,8 @@ export async function grayPage(i, targetW = 1000) {
   try {
     const { pageBitmap } = await import('./viewer.mjs');
     const nv = window.native;
-    if (nv && nv.platform === 'ios' && S.path && S.nativeV === S.docVersion && !window.__noNativeGray) {
+    // (12/11 속도) 맥도 — 기기 엔진이 그린 쪽 그림으로 (글자 PDF 의 문제 상자도 이 길: pdf.js 로 쪽마다 0.45초씩 그리던 것)
+    if (nv && (nv.platform === 'ios' || nv.platform === 'darwin') && S.path && S.nativeV === S.docVersion && !window.__noNativeGray) {
       const bmp = await pageBitmap(i, targetW / S.sizes[i].w, { pri: 1 });
       if (bmp) {
         const c = document.createElement('canvas');
@@ -61,6 +64,21 @@ export async function grayPage(i, targetW = 1000) {
     }
   } catch { /* 아래 pdf.js 로 */ }
   return pageGray(await S.pdf.getPage(i + 1), targetW);
+}
+/** 기기 엔진으로 쪽 그림을 그릴 수 있나 (아이패드·맥, 디스크 파일 그대로일 때) — 그럴 때만 여러 쪽을 미리 걸어 둠 (pdf.js 는 메모리 때문에 한 쪽씩) */
+export function nativeGrayOk() {
+  const nv = window.native;
+  return !!(nv && (nv.platform === 'ios' || nv.platform === 'darwin') && S.path && S.nativeV === S.docVersion && !window.__noNativeGray);
+}
+/** list 의 쪽마다 흑백 그림을 차례대로 fn(i, g) 에 — 기기 엔진이면 ahead 쪽 미리, 아니면 한 쪽씩. fn 이 false 를 돌려주면 멈춤 */
+export async function eachGray(list, fn, ahead = 2, w = 1000) {
+  const pre = new Map(), fast = nativeGrayOk();
+  const get = (i) => { if (!pre.has(i)) { const p = grayPage(i, w); p.catch(() => {}); pre.set(i, p); } return pre.get(i); };
+  for (let k = 0; k < list.length; k++) {
+    if (fast) for (let q = k + 1; q <= Math.min(list.length - 1, k + ahead); q++) get(list[q]);
+    const g = await get(list[k]); pre.delete(list[k]);
+    if ((await fn(list[k], g)) === false) return;
+  }
 }
 const say = (m) => { try { (window.__diagLog || console.log)(m); } catch {} };
 const secs = (t0) => ((performance.now() - t0) / 1000).toFixed(1);
@@ -166,7 +184,12 @@ export function docTexts(progress) {
     }
     // 스캔본: 맥 글자 인식으로 읽어서 글자 PDF와 같은 방식으로
     const T1 = performance.now();
-    const r = await ocrDoc(progress, v, null, 'scan');
+    let r = await ocrDoc(progress, v, null, 'scan');
+    if (r.error && pickEngine() === 'device' && v === S.docVersion && !window.__noLocalFallback) {
+      say(`[찾기] 기기 글자 인식 실패(${String(r.error).slice(0, 80)}) → 잉크오버 자체 인식으로`);
+      forceLocal = true;
+      try { r = await ocrDoc(progress, v, null, 'scan'); } finally { forceLocal = false; }
+    }
     say(`[찾기] 스캔 글자 인식 ${n}쪽 ${secs(T1)}초${r.cached ? ` (저장해 둔 ${r.cached}쪽)` : ''}${nativeOcrOk() ? ' · 바로 읽기' : ''}`);
     if (r.texts) {
       let a2 = findProblemAnchors(r.texts, { ocr: true });
@@ -175,16 +198,40 @@ export function docTexts(progress) {
         const holes = [];
         r.texts.forEach((t, i) => { if ((t.items || []).length >= 4 && !a2[i].length) holes.push(i); });
         if (holes.length >= 2 && holes.length >= r.texts.length * 0.25) {
-          const r2 = await ocrDoc(progress && ((m) => progress(m.replace('스캔본 글자 인식 중', '옅은 번호 다시 읽는 중'))), v, holes, 'scan', true);
-          if (r2.texts) {
-            const inside = (o, q) => { const cx = q.x + (q.w || 0) / 2, cy = q.y + (q.h || 0) / 2; return cx >= o.x - 0.004 && cx <= o.x + (o.w || 0) + 0.004 && cy >= o.y - 0.004 && cy <= o.y + (o.h || 0) + 0.004; };
-            const mixed = r.texts.slice();
-            holes.forEach((p, k) => { const old = r.texts[p].items || []; mixed[p] = { items: old.concat((r2.texts[k].items || []).filter((q) => !old.some((o) => inside(o, q)))) }; });
-            const a3 = findProblemAnchors(mixed, { ocr: true });
-            if (count(a3) > count(a2)) { r.texts = mixed; a2 = a3; }
+          const inside = (o, q) => { const cx = q.x + (q.w || 0) / 2, cy = q.y + (q.h || 0) / 2; return cx >= o.x - 0.004 && cx <= o.x + (o.w || 0) + 0.004 && cy >= o.y - 0.004 && cy <= o.y + (o.h || 0) + 0.004; };
+          const mixed = r.texts.slice();
+          const boostRead = async (list) => {
+            const r2 = await ocrDoc(progress && ((m) => progress(m.replace('스캔본 글자 인식 중', '옅은 번호 다시 읽는 중'))), v, list, 'scan', true);
+            if (!r2.texts) return false;
+            list.forEach((p, k) => { const old = r.texts[p].items || []; mixed[p] = { items: old.concat((r2.texts[k].items || []).filter((q) => !old.some((o) => inside(o, q)))) }; });
+            return true;
+          };
+          // (12/11 속도) 번호를 끝내 못 읽는 책(156쪽 기출 — 쪽 거의 전부가 '빈 쪽')은 다시 읽어도 늘지 않는데 쪽 전체를 또 읽어 48초가 더 걸렸음:
+          //  고르게 뽑은 쪽(4분의 1, 적어도 8쪽)을 먼저 읽어 번호가 늘 때만 나머지도 (옅은 번호 문제집은 쪽마다 같은 꼴이라 먼저 읽은 쪽에서 늘어남)
+          const nP = Math.max(8, Math.ceil(holes.length / 4));
+          const probe = holes.length <= nP ? holes : [...new Set(Array.from({ length: nP }, (_, k) => holes[Math.floor(k * holes.length / nP)]))];
+          let a3 = null;
+          if (await boostRead(probe)) {
+            a3 = findProblemAnchors(mixed, { ocr: true });
+            if (probe.length < holes.length && count(a3) > count(a2)) {
+              const rest = holes.filter((p) => !probe.includes(p));
+              if (await boostRead(rest)) a3 = findProblemAnchors(mixed, { ocr: true });
+            }
           }
+          if (a3 && count(a3) > count(a2)) { r.texts = mixed; a2 = a3; }
         }
       } catch (err) { console.warn('boost ocr', err); }
+      // (12/11) 쪽 전체 읽기로 번호가 3개도 안 나온 스캔(혼자 있는 큰 굵은 'N.' 만 번호로 쓰는 시험지 — 메딕차트 입학테스트):
+      //  예전엔 바로 그림 모양으로 찾아 상자 22개에 1~22 를 매겼음. 단마다 왼쪽 번호 줄 띠를 크게 키워 한 번 더 읽고 나온 글자를 보탬
+      if (count(a2) < 3 && r.texts.length <= 60 && v === S.docVersion) {
+        try {
+          const T4 = performance.now();
+          const mixed = await zoomFew(r.texts, progress, v);
+          const a3 = mixed ? findProblemAnchors(mixed, { ocr: true }) : null;
+          say(`[찾기] 번호 적은 스캔: 번호 줄 띠 다시 읽기 ${secs(T4)}초 · 번호 ${count(a2)} → ${count(a3)}`);
+          if (a3 && count(a3) >= 3 && count(a3) > count(a2)) { r.texts = mixed; a2 = a3; }
+        } catch (err) { console.warn('zoom few', err); }
+      }
       if (count(a2) >= 3) {
         // 글자 인식이 놓친 번호(혼자 있는 굵은 "1." 등)는 그림 모양으로 채움
         const T2 = performance.now();
@@ -288,9 +335,11 @@ export async function pageCanvas(i, boost = false) {
 
 /** 글자 인식 (설정 '글자 인식': 기기 것 또는 잉크오버 자체). only: 읽을 쪽 번호들(0부터, 생략하면 전부) → { texts: only 순서대로 [{items}] } */
 const SLOW_MAX = 400; // (11/15: 80 → 400. 80쪽 넘는 스캔 책은 글자 인식을 아예 안 하고 그림 모양으로만 찾아 엉뚱한 상자가 나왔음 — 오래 걸려도 읽는 편이 나음)
+// (12/11) 기기 글자 인식이 안 될 때(맥 Vision 오류 등) 잠깐 자체 인식으로 돌려 읽음
+let forceLocal = false;
 async function ocrDoc(progress, v, only = null, kind = 'search', boost = false) {
   const native = window.native;
-  const engine = pickEngine();
+  const engine = forceLocal ? 'local' : pickEngine();
   // 맥 기기 인식은 4쪽씩 한 번에(프로세스 한 번), 그 밖(아이패드 Vision·자체 인식)은 한 쪽씩
   const batchDev = engine === 'device' && native.ocrPages && (native.platform === 'darwin' || window.__ocrReplay);
   const list = only || S.sizes.map((_, i) => i);
@@ -306,6 +355,8 @@ async function ocrDoc(progress, v, only = null, kind = 'search', boost = false) 
   const K = (p) => (boost ? 'b' + p : p);
   let disk = null;
   if (useDisk) { try { const d = await native.textCacheGet(S.path); if (d && d._eng === engKey(engine)) disk = d; } catch {} }
+  // (12/11) 스캔본인데 저장해 둔 쪽이 거의 다 비어 있으면 믿지 않음 — 맥 Vision 이 실패한 쪽을 빈 쪽으로 저장하던 판(그 책은 계속 그림 모양으로만 찾았음)
+  if (disk && kind === 'scan') { const got = list.map((p) => disk[K(p)]).filter(Array.isArray); if (got.length >= 4 && got.filter((x) => !x.length).length > got.length * 0.6) disk = null; }
   if (disk) {
     const miss = list.filter((p) => !Array.isArray(disk[K(p)]));
     if (!miss.length) return { texts: list.map((p) => ({ items: disk[K(p)] })), cached: n };
@@ -373,6 +424,68 @@ async function ocrDoc(progress, v, only = null, kind = 'search', boost = false) 
 }
 /** 저장해 둔 글자를 다시 써도 되는 인식 엔진 표시 (자체 인식 설정을 바꾸면 PAGE_DET_SIDE 처럼 값이 바뀜) */
 const engKey = (engine) => engine === 'local' ? 'local-' + PAGE_DET_SIDE : (window.native && window.native.platform === 'darwin' ? 'mac' : 'device') + '-' + OCR_W;
+
+/**
+ * (12/11) 번호가 거의 안 읽힌 스캔: 쪽마다 두 단의 왼쪽 글 시작 자리(번호 줄)를 좁은 띠로 잘라 2.5배로 읽어,
+ * 줄 머리가 'N.'·'N' 인 조각만 쪽 글자에 보탬(이미 있는 글자와 겹치면 안 보탬). 보탠 글자로 번호 찾기를 다시 하는 건 부르는 쪽.
+ */
+async function zoomFew(texts, progress, v) {
+  const out = texts.map((t) => ({ items: (t.items || []).slice() }));
+  const strips = [];
+  texts.forEach((t, p) => {
+    const it = (t.items || []).filter((o) => o.y > 0.04 && o.y < 0.95);
+    if (it.length < 4) return;
+    for (const hf of [0, 1]) {
+      const xs = it.filter((o) => (o.x > 0.47) === (hf === 1)).map((o) => o.x).sort((a, b) => a - b);
+      if (xs.length < 3) continue;
+      strips.push({ p, cx: xs[Math.floor(xs.length * 0.15)] });
+    }
+  });
+  if (!strips.length || strips.length > 120) return null;
+  // 번호 없는 스캔(판서·필기 노트)에서 오래 걸리지 않게: 고르게 뽑은 쪽 6개를 먼저 읽고, 거기서 번호꼴이 2개도 안 나오면 그만
+  const pages = [...new Set(strips.map((st) => st.p))];
+  const probe = new Set(pages.length <= 6 ? pages : Array.from({ length: 6 }, (_, k) => pages[Math.floor(k * pages.length / 6)]));
+  strips.sort((a, b) => (probe.has(b.p) - probe.has(a.p)) || a.p - b.p);
+  const nProbe = strips.filter((st) => probe.has(st.p)).length;
+  const inside = (o, q) => { const cx = q.x + (q.w || 0) / 2, cy = q.y + (q.h || 0) / 2; return cx >= o.x - 0.004 && cx <= o.x + (o.w || 0) + 0.004 && cy >= o.y - 0.004 && cy <= o.y + (o.h || 0) + 0.004; };
+  let added = 0, k = 0, src = null, srcP = -1;
+  for (const st of strips) {
+    if (v !== S.docVersion) { if (src) src.width = src.height = 0; return null; }
+    if (k === nProbe && added < 2) break;
+    k++; // (미리 읽기처럼 progress 가 없을 때도 세야 먼저 읽기 6쪽에서 멈춤)
+    if (progress) progress(`번호 자리 다시 읽는 중… ${k}/${strips.length}`);
+    if (srcP !== st.p) { if (src) src.width = src.height = 0; src = await pageCanvas(st.p); srcP = st.p; }
+    const rx = Math.max(0, st.cx - 0.035), rw = 0.16, Z = 2.5, pad = 24;
+    const sx = Math.round(rx * src.width), sw = Math.round(rw * src.width), y0 = Math.round(0.04 * src.height), y1 = Math.round(0.95 * src.height);
+    // 긴 띠는 넷으로 나눠(조금씩 겹쳐) 읽음 — 인식기가 길쭉한 그림을 줄여 읽지 않게
+    const N = 4, step = (y1 - y0) / N;
+    for (let q = 0; q < N; q++) {
+      const py = Math.max(0, Math.round(y0 + q * step - 20)), ph = Math.min(src.height - py, Math.round(step + 40));
+      const c = document.createElement('canvas');
+      c.width = Math.round(sw * Z) + pad * 2; c.height = Math.round(ph * Z) + pad * 2;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(src, sx, py, sw, ph, pad, pad, c.width - pad * 2, c.height - pad * 2);
+      const cw = c.width, ch = c.height;
+      let r;
+      try { r = await ocrCanvas(c, { tag: `${S.name}#${st.p}f${q}` }); } finally { c.width = c.height = 0; }
+      if (!r || r.error) continue;
+      for (const t of r.lines || []) {
+        const s = String(t.str || '').trim();
+        if (!/^[^\d가-힣A-Za-z]{0,2}\d{1,2}\s*[.)]?(\s|$)/.test(s) || /^\s*[①-⑳]/.test(s)) continue;
+        const x = rx + ((t.x * cw - pad) / (cw - pad * 2)) * rw, y = (py + ((t.y * ch - pad) / (ch - pad * 2)) * ph) / src.height;
+        const w = ((t.w || 0) * cw / (cw - pad * 2)) * rw, h = ((t.h || 0) * ch / (ch - pad * 2)) * ph / src.height;
+        if (x - st.cx > 0.04 || x - st.cx < -0.03) continue; // 번호 줄 자리에서 시작하는 것만
+        const o = { str: s, x, y, w, h };
+        if (out[st.p].items.some((a) => inside(a, o) || (Math.abs(a.x - x) < 0.012 && Math.abs(a.y - y) < 0.008))) continue;
+        out[st.p].items.push(o); added++;
+      }
+    }
+  }
+  if (src) src.width = src.height = 0;
+  return added ? out : null;
+}
 
 /** 번호가 빈 곳(2 다음 4 등)과 맨 앞이 있는 쪽만 그림 모양 후보를 구해 채움 */
 async function fillGaps(anchors, texts, progress) {
@@ -486,15 +599,16 @@ async function zoomGaps(anchors, progress, isBanned = null, texts = null) {
         parts: parts.map(([py, ph]) => {
           const part = { py, ph, cw: 0, ch: 0, off: false };
           const run = (q) => sem(async () => {
-            if (part.off) return { error: 'skip' };
+            if (part.off || (q === 1 && part.got)) return { error: 'skip' };
             const r = await nativePageOcr(st.p, q === 1, { x: sx, y: py, w: sw, h: ph });
             if (!r) return { error: 'native' };
             part.cw = r.cw; part.ch = r.ch;
             return r;
-          });
+          }, q === 1);
+          // (12/11 속도) 진하게 읽기는 '놀 때만' 미리: 그대로 읽기에서 번호가 나오면 안 읽음(part.got), 필요해지면 줄 맨 앞으로 — 예전엔 둘 다 같이 걸어 글자 인식이 두 배였음
           const r = [run(0), run(1)];
           r.forEach((pr) => pr.catch(() => {}));
-          part.pass = (boost) => r[boost ? 1 : 0];
+          part.pass = (boost) => { if (boost) sem.promote(r[1]); return r[boost ? 1 : 0]; };
           part.cancel = () => { part.off = true; };
           return part;
         }),
@@ -531,11 +645,12 @@ async function zoomGaps(anchors, progress, isBanned = null, texts = null) {
         const part = { py, ph, cw: c.width, ch: c.height, off: false };
         // 그림 두 장(그대로 · 진하게)을 먼저 PNG 로 떠 두고 캔버스는 바로 비움
         const pngs = (async () => { const a = await toPng(c); boostColor(c); const b = await toPng(c); c.width = c.height = 0; return [a, b]; })();
-        const run = (q) => sem(async () => (part.off ? { error: 'skip' } : ocrCanvas(null, { png: (await pngs)[q], tag: tag(q === 1), engine: 'device' })));
+        const run = (q) => sem(async () => (part.off || (q === 1 && part.got) ? { error: 'skip' } : ocrCanvas(null, { png: (await pngs)[q], tag: tag(q === 1), engine: 'device' })), q === 1);
+        // (12/11 속도) 진하게 읽기는 놀 때만 미리 (위와 같음)
         const r = [run(0), run(1)];
         r.forEach((p) => p.catch(() => {}));
         pngs.catch(() => {});
-        part.pass = (boost) => r[boost ? 1 : 0];
+        part.pass = (boost) => { if (boost) sem.promote(r[1]); return r[boost ? 1 : 0]; };
         part.cancel = () => { part.off = true; };
         return part;
       }),
@@ -589,7 +704,7 @@ async function zoomGaps(anchors, progress, isBanned = null, texts = null) {
           found.add(st.gid + ':' + n); hit = true;
           out[st.p].push({ x, y, h: (t.h * ch / (ch - pad * 2)) * ph / src.height, w: 0.02, col: st.hf, n, filled: true });
         }
-        if (hit) break;
+        if (hit) { part.got = true; break; }
       }
       part.cancel();
     }

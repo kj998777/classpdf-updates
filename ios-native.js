@@ -366,8 +366,8 @@
     }, 15000);
   }
   // 화면 안 꺼짐(keepAwake)은 수업 모드 동안만. 앱이 뒤로 가면 풀고(가방 속 배터리), 돌아올 때 수업 모드면 다시 켬
-  let classAwake = false;
-  document.addEventListener('visibilitychange', () => { P.keepAwake({ on: !document.hidden && classAwake }).catch(() => {}); });
+  let classAwake = false, roomAwake = false; // (12/11) 실시간 수업 방에 있는 동안도 (손대지 않고 듣기만 하면 화면이 꺼져 수업이 끊겼음)
+  document.addEventListener('visibilitychange', () => { if (P) P.keepAwake({ on: !document.hidden && (classAwake || roomAwake) }).catch(() => {}); }); // 브라우저(학생 웹 참여)엔 P 가 없음
   document.addEventListener('visibilitychange', () => { if (!document.hidden && openDoc && syncActive()) syncDoc(openDoc, 'resume').then((pages) => { if (pages) notify(openDoc, pages); }); });
 
   // ---------- 녹화 파일 ----------
@@ -600,7 +600,8 @@
       await P.share({ path: p, ...(r ? { x: r.left + r.width / 2, y: r.bottom } : {}) });
       return { ok: true, path: p };
     },
-    async setFullscreen(v) { classAwake = !!v; P.keepAwake({ on: classAwake }).catch(() => {}); return true; }, // 수업 모드 동안만 화면 안 꺼짐
+    async setFullscreen(v) { classAwake = !!v; P.keepAwake({ on: classAwake || roomAwake }).catch(() => {}); return true; }, // 수업 모드 동안만 화면 안 꺼짐
+    async setRoomAwake(v) { if (!P) return false; roomAwake = !!v; P.keepAwake({ on: classAwake || roomAwake }).catch(() => {}); return true; }, // 실시간 수업 방에 있는 동안 (브라우저면 false → 화면 쪽이 Wake Lock 으로)
     async classState() {}, async focusSelf() {}, async setThrottle() {},
     async classInkOn() { return true; },
     async classInkDir(ym, md) { await ready; const d = `${DOCS}/수업 판서/${ym}/${md}`; await P.mkdir({ path: d }); return d; },
@@ -616,7 +617,7 @@
       recs.set(id, { path: p, bytes: 0, meta, q: Promise.resolve() });
       return { id, path: p };
     },
-    async recChunk(id, bytes) { const r = recs.get(id); if (!r) return false; r.q = r.q.then(() => writeBytes(r.path, bytes, r.bytes > 0)); r.bytes += bytes.length; await r.q; return r.bytes; },
+    async recChunk(id, bytes) { const r = recs.get(id); if (!r) return false; r.q = r.q.catch(() => {}).then(() => writeBytes(r.path, bytes, r.bytes > 0)); r.bytes += bytes.length; await r.q; return r.bytes; }, // (12/11) 한 번 실패해도 줄이 막히지 않게 — 실패는 이번 조각만 오류로
     async recStop(id, info = {}) {
       const r = recs.get(id); if (!r) return null; recs.delete(id); await r.q;
       await writeJson(r.path.replace(/\.(mp4|webm)$/, '.json'), { version: 1, pdf: r.meta.pdf || null, name: r.meta.name || '', startedAt: r.meta.startedAt || null, duration: info.duration || null, chapters: info.chapters || [], mime: r.meta.mime || '' });
