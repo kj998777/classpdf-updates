@@ -1,11 +1,11 @@
 {
-  "version": "1.19.5",
+  "version": "1.19.6",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.5.asar.gz",
-  "sha256": "eaa0999a2e6aa60b7ee844db83ff1b208026692dd9b30723f99b39720056b8d1",
-  "sig": "EXzpv8NTfpYdSPrHEXcIF73SEo2IljV6CKboLNC2IF0RCCdF0nOVRu0jUJmDkOywL0bn+G5mTfUP0iQX3D69BQ==",
-  "notes": "그림 이름표 가리기: 줄마다 지시선이 따로 달린 이웃 이름표를 따로 가림, 저작권 줄·작은 동그라미 글자 빼기 · PDF 엔진을 옛 기기에서도 도는 판으로 바꿈.",
-  "at": "2026-12-10T04:49:15.390Z",
+  "asar": "app-1.19.6.asar.gz",
+  "sha256": "6192db260f3f6846e4a0adce77371d2cc2129fe6b4820a2ce6977e3f2f2944ac",
+  "sig": "xXi6m5Kw3q1urs7JSgdHBfGCl4ph6KlYkdbq0ZSN3Pgqk/OQSpHDiN3Ldztn/BMYZYGxtj+PHX2BV8zlHGOGBg==",
+  "notes": "실시간 수업: 잠갔다 켜도 몇 초 안에 다시 이어짐 · 연결 중 다시 시작 막기 · 방에 있는 동안 화면이 꺼지지 않음 · 두 번째 학생이 들어와도 첫 학생 수업이 안 끊김. 문제 찾기: 번호만 크게 쓴 시험지도 정확히 · 스캔 글자 인식이 멈추면 자체 인식으로 · 메모리 넉넉한 맥은 스캔 인식이 더 빠름. 영어판 마무리.",
+  "at": "2026-12-11T04:12:20.372Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
