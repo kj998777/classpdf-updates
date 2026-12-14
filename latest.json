@@ -1,11 +1,11 @@
 {
-  "version": "1.19.7",
+  "version": "1.19.8",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.7.asar.gz",
-  "sha256": "2bbb912c57cbd698b14e22ef0a77829f382fdadcf38275fd46c08ef78f34db3a",
-  "sig": "bIqVda0IOVJIfmjXplxf1+pKA5mrOaj2WF4gKfhsb2BF32AwM1+Q0Ek56jfy4xwfGbJIt5tHNGisu5Ez8PbmCQ==",
-  "notes": "수업 모드 학생 화면: 필기가 갑자기 안 먹던 것 고침(떼기 신호를 놓쳐도 다음 획부터 바로 이어짐) · 학생 화면에 직접 쓸 때 획 끊김 줄임 · 학생 화면 아래에 지우개·펜 색만 있는 작은 도구 칸 · 사이드카에서 애플펜슬 두 번 터치가 학생 화면을 쓰는 중에도 먹음. 가림막 그리기 도구는 뺐어요(그림 이름표 가리기와 헷갈림) — 이미 그려 둔 가림막은 그대로 보이고, 글은 '테이프'로 통일. 문제 찾기: 쪽마다 같은 자리에 번호가 있는 책의 빠진 번호 짐작.",
-  "at": "2026-12-13T16:43:29.694Z",
+  "asar": "app-1.19.8.asar.gz",
+  "sha256": "b8e79edf1f4f71f93039eb886dce4a24c637510f18a55b22d1acb793ea591001",
+  "sig": "m1SHEMgzNeSpwPVUB7ykpzE3uGJhjf526rQa3bVex2Iybtnelfsw+gLRlbSyGZtmdzoiZuYU5ap3hbJISm32Bg==",
+  "notes": "펜 설정 창이 누른 펜 단추와 위 막대를 덮지 않게(창이 길면 창 안에서 스크롤) · 학생 화면: 손바닥을 대고 써도 획이 안 끊기고, 손이 먼저 닿아 있어도 펜으로 써짐 · 영어판에 한글로 남아 있던 곳 번역(새 테마 이름·내보내기 창) · 시작하기 안내 PDF 새 판. 문제 찾기: 한 줄에 나란한 번호(0102 · 0103), 같은 번호를 두 쪽에 찍는 책, 배점 표시로 찾는 시험지의 못 읽은 번호, 번호를 못 읽은 단답형 1, 쪽이 섞인 큰 번호 책.",
+  "at": "2026-12-14T05:56:40.360Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
