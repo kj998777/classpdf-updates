@@ -1,11 +1,11 @@
 {
-  "version": "1.19.9",
+  "version": "1.19.10",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.9.asar.gz",
-  "sha256": "f2c6dc97cd127636600d5cb36572ddcce2f3b4b27cab808795772ac9da70354c",
-  "sig": "djfEiKj7mFQzLkc/2CvPDZyaDmv08BF5gCylexuMU/YTQR9fcGGeuqJY6e49W+DludT9vccgwHXWZk5q29VWBw==",
-  "notes": "실시간 수업: 얼굴 판을 끌어 옮기고, 얼굴 칸 왼쪽 아래 손잡이로 크기를 바꿀 수 있어요(자리·크기 기억, 손잡이를 두 번 누르면 처음대로). 테이프 복습 중에는 펜 안내 말풍선이 평가 단추를 가리지 않아요. 설정 › 플랜에 구독 안내와 약관·개인정보 링크. 이름표 가리기: 출처 줄은 안 가리고, 대문자 두 줄 이름표를 한 장으로. 문제 찾기 규칙 다듬음.",
-  "at": "2026-12-20T02:05:55.103Z",
+  "asar": "app-1.19.10.asar.gz",
+  "sha256": "391fe91f16f7a8deb133ea70c2c27df41603cc1cf208a6eb48731a6178639700",
+  "sig": "wggO+RSgIa4R32f/huTHIbVoJL6PZjWhOhg+KOtiq2h4rWjj2IwgHLgDETYwpnTXL7Bnm+4wR3aWfm/hwmgrCw==",
+  "notes": "펜 타블렛: 펜 옆 단추를 누른 채 쓰면 그 획만 지우개가 되고, 떼면 쓰던 펜으로 돌아와요(드라이버에서 옆 단추가 지우개여도, 오른쪽 클릭이어도 됨 · 펜 뒤 지우개 끝도). 펜 설정 창의 「펜 옆 단추로 지우기」로 끌 수 있어요.",
+  "at": "2026-12-20T02:57:35.994Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
