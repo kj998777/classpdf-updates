@@ -1,11 +1,11 @@
 {
-  "version": "1.19.8",
+  "version": "1.19.9",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.8.asar.gz",
-  "sha256": "b8e79edf1f4f71f93039eb886dce4a24c637510f18a55b22d1acb793ea591001",
-  "sig": "m1SHEMgzNeSpwPVUB7ykpzE3uGJhjf526rQa3bVex2Iybtnelfsw+gLRlbSyGZtmdzoiZuYU5ap3hbJISm32Bg==",
-  "notes": "펜 설정 창이 누른 펜 단추와 위 막대를 덮지 않게(창이 길면 창 안에서 스크롤) · 학생 화면: 손바닥을 대고 써도 획이 안 끊기고, 손이 먼저 닿아 있어도 펜으로 써짐 · 영어판에 한글로 남아 있던 곳 번역(새 테마 이름·내보내기 창) · 시작하기 안내 PDF 새 판. 문제 찾기: 한 줄에 나란한 번호(0102 · 0103), 같은 번호를 두 쪽에 찍는 책, 배점 표시로 찾는 시험지의 못 읽은 번호, 번호를 못 읽은 단답형 1, 쪽이 섞인 큰 번호 책.",
-  "at": "2026-12-14T05:56:40.360Z",
+  "asar": "app-1.19.9.asar.gz",
+  "sha256": "f2c6dc97cd127636600d5cb36572ddcce2f3b4b27cab808795772ac9da70354c",
+  "sig": "djfEiKj7mFQzLkc/2CvPDZyaDmv08BF5gCylexuMU/YTQR9fcGGeuqJY6e49W+DludT9vccgwHXWZk5q29VWBw==",
+  "notes": "실시간 수업: 얼굴 판을 끌어 옮기고, 얼굴 칸 왼쪽 아래 손잡이로 크기를 바꿀 수 있어요(자리·크기 기억, 손잡이를 두 번 누르면 처음대로). 테이프 복습 중에는 펜 안내 말풍선이 평가 단추를 가리지 않아요. 설정 › 플랜에 구독 안내와 약관·개인정보 링크. 이름표 가리기: 출처 줄은 안 가리고, 대문자 두 줄 이름표를 한 장으로. 문제 찾기 규칙 다듬음.",
+  "at": "2026-12-20T02:05:55.103Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
