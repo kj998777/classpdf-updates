@@ -438,6 +438,12 @@
       if (!P.ocrPdfPage) return null;
       return P.ocrPdfPage(job).catch((e) => ({ error: String(e && e.message || e) }));
     },
+    // (12/13) 문제 찾기 — 번호 찾기 모델로 빈칸 채우기 (NumFill.swift). 옛 앱·모델 없는 앱이면 null / { ok:false }
+    async numFill(job) {
+      await ready;
+      if (!P.numFill) return null;
+      return P.numFill(job).catch((e) => ({ error: String(e && e.message || e) }));
+    },
     // 전문가용 '필기 지연' (promode.mjs): 네이티브가 잰 최근 50획
     async inkStats() { if (!P || !P.inkStats) return null; return P.inkStats().catch(() => null); },
     async memUsage() { await ready; if (!P.memInfo) return null; const r = await P.memInfo().catch(() => null); return r ? { totalMB: r.appMB, availMB: r.availMB, deviceMB: r.totalMB } : null; },

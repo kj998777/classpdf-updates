@@ -27,12 +27,18 @@ function filterOf(el, root) {
   }
   return f || 'none';
 }
+// 한 프레임 안에서는 같은 조상을 한 번만 계산 (그림 수십 개가 같은 조상을 물어 프레임마다 스타일 계산이 수백 번 — 학생 화면 필기가 끊겨 보이던 한 까닭)
+let hidMemo = null;
+function selfHidden(e) {
+  if (e.hidden) return true;
+  if (hidMemo) { const v = hidMemo.get(e); if (v !== undefined) return v; }
+  const cs = getComputedStyle(e);
+  const r = cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0;
+  if (hidMemo) hidMemo.set(e, r);
+  return r;
+}
 function hidden(el, root) {
-  for (let e = el; e && e !== root.parentElement; e = e.parentElement) {
-    if (e.hidden) return true;
-    const cs = getComputedStyle(e);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return true;
-  }
+  for (let e = el; e && e !== root.parentElement; e = e.parentElement) if (selfHidden(e)) return true;
   return false;
 }
 function insetClip(el) {
@@ -74,6 +80,10 @@ function drawBox(ctx, el, r, cs) {
  * opt.solidCovers: 가림막을 항상 불투명하게 (선생님 창에선 비쳐 보여도 학생 화면은 가림)
  */
 export function composeStage(ctx, W, H, opt = {}) {
+  hidMemo = new Map();
+  try { return composeStage0(ctx, W, H, opt); } finally { hidMemo = null; }
+}
+function composeStage0(ctx, W, H, opt = {}) {
   const root = captureRoot();
   const cmRoot = $('#classmode');
   const chalk = cmRoot && cmRoot.classList.contains('chalk');
@@ -299,7 +309,7 @@ export const projectorOpen = () => !!(P.win && !P.win.closed);
 window.__projectorSize = () => { const w = P.win; if (!w || w.closed) return null; const d = w.devicePixelRatio || 1; return { w: w.innerWidth * d, h: w.innerHeight * d }; };
 
 /** 프로젝터 창 열기 (displayId 모니터에 전체 화면). onKey: 그 창에서 누른 키를 선생님 창으로 */
-export async function openProjector(displayId, { onKey, onClosed } = {}) {
+export async function openProjector(displayId, { onKey, onClosed, tools } = {}) {
   closeProjector();
   try { await window.native.projectorTarget(displayId); } catch {}
   const w = window.open('', 'cp-projector', 'popup,width=800,height=600');
@@ -307,13 +317,15 @@ export async function openProjector(displayId, { onKey, onClosed } = {}) {
   P.win = w;
   const d = w.document;
   d.open();
-  d.write('<!doctype html><meta charset="utf-8"><title>잉크오버 — 학생 화면</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;touch-action:none;-webkit-user-select:none;user-select:none}body.cur{cursor:crosshair}canvas{display:block;width:100vw;height:100vh;touch-action:none}</style><canvas></canvas>');
+  d.write('<!doctype html><meta charset="utf-8"><title>잉크오버 — 학생 화면</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;touch-action:none;-webkit-user-select:none;user-select:none}body.cur{cursor:crosshair}canvas{display:block;width:100vw;height:100vh;touch-action:none}#sbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:999px;background:rgba(29,32,37,.82);box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:.45;transition:opacity .18s;cursor:default;z-index:5}#sbar.on,#sbar:hover{opacity:1}#sbar button{appearance:none;border:0;margin:0;padding:0;width:44px;height:44px;border-radius:50%;background:transparent;display:grid;place-items:center;cursor:pointer;touch-action:none}#sbar .dot{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}#sbar button.sel{background:rgba(255,255,255,.22)}#sbar button.sel .dot{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),0 0 0 3px #fff}#sbar svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#sbar .sep{width:1px;height:24px;background:rgba(255,255,255,.25)}</style><canvas></canvas><div id="sbar" hidden></div>');
   d.close();
   P.cv = d.querySelector('canvas');
   const fwd = (e) => { if (onKey) onKey(e); };
   w.addEventListener('keydown', fwd);
-  w.addEventListener('pointerdown', () => { try { window.focus(); window.native.focusSelf && window.native.focusSelf(); } catch {} });
+  // (12/14) 누를 때마다 선생님 창으로 초점을 옮기던 것을 없앰: 초점이 오가면 맥이 다음 첫 터치를 '창 고르기'로 삼켜 획이 하나 걸러 하나씩 빠지고,
+  //  쓰는 도중 창이 바뀌어 떼기 신호를 못 받아 그 뒤로 입력이 통째로 막혔음(먹통). 키는 아래 fwd 로, 펜슬 두 번 터치는 main 이 선생님 창으로 넘김
   forwardInput(w);
+  buildBar(w, tools);
   w.addEventListener('beforeunload', () => { if (P.win === w) { P.win = null; if (projSink) projSink(); projSink = null; if (onClosed) onClosed(); } });
   projSink = addSink(drawProjector);
   return true;
@@ -353,6 +365,8 @@ function targetAt(x, y, root) {
 function forwardInput(w) {
   let active = null; // { id, target, type }
   let curT = 0;
+  let lastE = null, lastT = 0; // 마지막으로 받은 이 포인터의 이벤트 (떼기 신호를 못 받았을 때 그 자리에서 끝냄)
+  const say = (m) => { try { (window.__say || (() => {}))(m); window.native.logLine && window.native.logLine(m); } catch {} };
   const showCursor = () => { w.document.body.classList.add('cur'); clearTimeout(curT); curT = setTimeout(() => w.document.body.classList.remove('cur'), 2500); };
   const send = (type, e, target) => {
     const m = projToTeacher(e.clientX, e.clientY, w.innerWidth, w.innerHeight);
@@ -377,12 +391,28 @@ function forwardInput(w) {
   const begin = (e0) => {
     const r = send('pointerdown', e0);
     if (!r || !r.m.inside) return false;
-    active = { id: e0.pointerId, target: r.tgt };
+    active = { id: e0.pointerId, target: r.tgt, e0 };
     return true;
   };
+  /** 쓰던 획을 끝냄 (떼기 신호가 안 왔을 때: 마지막 자리에서 뗀 것으로) */
+  const finish = (type, e) => { const a = active; if (!a) return; send(type, e || lastE || a.e0, a.target); active = null; };
   w.addEventListener('pointerdown', (e) => {
     showCursor();
-    if (active || pend) return; // 한 번에 하나만
+    if (e.target && e.target.closest && e.target.closest('#sbar')) return; // 도구 칸
+    if (active || pend) {
+      // 한 번에 하나만 — 다만 앞 획의 떼기 신호를 못 받은 채 남아 있으면(0.25초 넘게 소식 없음) 끝내고 새 획을 받음. 예전엔 여기서 영영 막혔음
+      //  · 펜으로 쓰는 중에 닿은 손(손바닥)은 무시 — 펜이 가만히 있어도 획을 끊지 않음 (펜 소식이 1.5초 넘게 없을 때만 놓친 것으로 봄)
+      //  · 손이 먼저 닿아 있어도 펜이 오면 펜이 이김 (손바닥을 대고 쓰는 전자칠판·터치 모니터)
+      const cur = active ? active.e0 : pend.e0, quiet = performance.now() - lastT;
+      const penWins = e.pointerType === 'pen' && cur.pointerType === 'touch';
+      if (!penWins && e.pointerId !== cur.pointerId) {
+        const palm = e.pointerType === 'touch' && cur.pointerType !== 'touch';
+        if (quiet < (palm ? 1500 : 250)) return;
+      }
+      if (!penWins) say('[학생 화면] 앞 획의 떼기 신호가 없어 끝내고 새로 받음');
+      pend = null; finish('pointerup');
+    }
+    lastE = e; lastT = performance.now();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const m = projToTeacher(e.clientX, e.clientY, w.innerWidth, w.innerHeight);
     if (!m || !m.inside) return;
@@ -399,11 +429,17 @@ function forwardInput(w) {
   w.addEventListener('pointermove', (e) => {
     showCursor();
     if (pend && e.pointerId === pend.id) {
+      lastE = e; lastT = performance.now();
       pend.moves.push(e);
       if (Math.hypot(e.clientX - pend.e0.clientX, e.clientY - pend.e0.clientY) > 6 || performance.now() - pend.t0 > 220) flushPend();
       return;
     }
     if (active && e.pointerId !== active.id) return;
+    if (active) {
+      lastE = e; lastT = performance.now();
+      // 단추가 안 눌린 채 움직임 = 이미 뗐는데 떼기 신호를 놓친 것 (펜이 화면 밖에서 떨어졌다 돌아옴 등)
+      if (e.buttons === 0 && e.pointerType !== 'touch') { finish('pointerup', e); return; }
+    }
     const evs = active && e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     for (const c of evs.length ? evs : [e]) send('pointermove', c, active ? active.target : null);
   });
@@ -422,6 +458,8 @@ function forwardInput(w) {
   };
   w.addEventListener('pointerup', end('pointerup'));
   w.addEventListener('pointercancel', end('pointercancel'));
+  // 잡아 둔 포인터를 잃었는데 떼기 신호가 안 오면 그 자리에서 끝냄
+  w.addEventListener('lostpointercapture', (e) => { setTimeout(() => { if (active && e.pointerId === active.id) finish('pointerup'); else if (pend && e.pointerId === pend.id) pend = null; }, 0); });
   w.addEventListener('contextmenu', (e) => e.preventDefault());
   // 마우스 휠 = 선생님 창 그림판에서 굴린 것처럼 (쪽 넘기기·확대)
   w.addEventListener('wheel', (e) => {
@@ -430,6 +468,41 @@ function forwardInput(w) {
     e.preventDefault();
     targetAt(m.x, m.y, m.root).dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: m.x, clientY: m.y, deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey }));
   }, { passive: false });
+}
+
+// ---------------------------------------------------------------------
+// (12/14) 학생 화면의 작은 도구 칸: 지우개 · 펜 색 몇 개만. 학생 화면(전자칠판·사이드카)에 바로 쓸 때 선생님 창까지 가지 않게
+//  tools: { state() → { tool, color, colors[] }, color(c), eraser() } — classmode 가 넘김. 녹화·학생 화면 그림(canvas)에는 안 들어감(창 위 DOM)
+let barSync = null;
+function buildBar(w, tools) {
+  barSync = null;
+  const bar = w.document.getElementById('sbar');
+  if (!bar || !tools) return;
+  bar.hidden = false;
+  let sig = '', onT = 0;
+  const wake = () => { bar.classList.add('on'); clearTimeout(onT); onT = setTimeout(() => bar.classList.remove('on'), 2500); };
+  const stop = (e) => { e.stopPropagation(); };
+  for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'contextmenu']) bar.addEventListener(t, stop);
+  const render = () => {
+    const s = tools.state();
+    const k = JSON.stringify(s);
+    if (k === sig) return;
+    sig = k;
+    bar.replaceChildren();
+    const mk = (cls, title, fn) => { const b = w.document.createElement('button'); b.type = 'button'; if (cls) b.className = cls; b.title = title; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); wake(); fn(); render(); }); return b; };
+    const er = mk(s.tool === 'eraser' ? 'sel' : '', '지우개', () => tools.eraser());
+    er.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4.5 15.5 13 7l5 5-7.5 7.5H7z"/><path d="M9.5 10.5l5 5"/><path d="M11 19.5h8"/></svg>';
+    bar.appendChild(er);
+    const sep = w.document.createElement('span'); sep.className = 'sep'; bar.appendChild(sep);
+    for (const c of s.colors) {
+      const b = mk(s.tool !== 'eraser' && String(c).toLowerCase() === String(s.color).toLowerCase() ? 'sel' : '', '펜 색', () => tools.color(c));
+      const d = w.document.createElement('span'); d.className = 'dot'; d.style.background = c; b.appendChild(d);
+      bar.appendChild(b);
+    }
+  };
+  render();
+  let n = 0;
+  barSync = () => { if (++n % 12 === 0) { try { render(); } catch {} } }; // 선생님 창에서 도구·색을 바꾸면 따라감
 }
 
 let lastSig = '';
@@ -441,11 +514,12 @@ function drawProjector() {
   const W = Math.max(2, Math.round(w.innerWidth * dpr)), H = Math.max(2, Math.round(w.innerHeight * dpr));
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; lastSig = ''; }
   composeStage(cv.getContext('2d'), W, H);
+  if (barSync) barSync();
 }
 window.__projWin = () => P.win; // 점검용
 export function closeProjector() {
   if (projSink) { projSink(); projSink = null; }
   const w = P.win;
-  P.win = null; P.cv = null; lastSig = '';
+  P.win = null; P.cv = null; lastSig = ''; barSync = null;
   if (w && !w.closed) { try { w.close(); } catch {} }
 }

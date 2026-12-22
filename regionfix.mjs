@@ -4,7 +4,7 @@
 import { el } from './lib/dom.mjs';
 import { S, on, toast, pushUndo, annChanged, uid } from './core.mjs';
 import { scrollToPage, setRegionHooks, regionEl } from './viewer.mjs';
-import { reviewRegions, renumberFrom, splitRegion, mergeWithNext } from './lib/regionreview.mjs';
+import { reviewRegions, renumberFrom, splitRegion, mergeWithNext, confirmRegion } from './lib/regionreview.mjs';
 
 // ---------- 확인할 곳 (같은 처리 안에서는 한 번만 계산) ----------
 let cache = null;
@@ -80,6 +80,11 @@ function openMenu(page, obj, d, at) {
   menuEl = el('div', 'rfix rfix-menu');
   menuEl.append(el('div', 'rfix-head', `${shown || cur}번 문제`));
   if (why) menuEl.append(el('div', 'rfix-why', why));
+  if (obj.unsure) { // (12/11) 짐작한 번호가 맞으면 한 번에 확인
+    const ok = Object.assign(el('button', 'rfix-btn pri', '번호가 맞아요'), { type: 'button' });
+    ok.onclick = () => apply(page, () => confirmRegion(regionsOf(), obj.id), { ok: `${cur}번 확인했어요` });
+    menuEl.append(ok);
+  }
   // 번호
   const row = el('div', 'rfix-row');
   const inp = Object.assign(el('input', 'rfix-num'), { type: 'number', min: 1, max: 9999, value: cur, inputMode: 'numeric' });

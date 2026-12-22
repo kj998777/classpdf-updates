@@ -56,6 +56,7 @@ const cm = {
 };
 
 export const isClassMode = () => cm.active;
+export const classTool = () => cm.tool; // 펜 옆 단추 지우개(app.mjs)가 지금 수업 도구를 봄
 // 막대에서 바꾼 이어 보기·옆 백지·칠판은 '지금 프로필'에 저장 → 다음에 들어갈 때 그대로 (들어갈 때 프로필 값으로 시작하므로)
 // (setProfileField 는 applyProfile → 'profile' 알림까지 보내 연결한 막대 세트를 다시 싣기 때문에, 수업 중엔 P 를 고치고 같은 형식으로 저장만)
 function savePref(k, v) {
@@ -241,7 +242,7 @@ function showIntro(force) {
   for (const [t, d] of [
     ['한 문제씩 크게', '문제 찾기로 찾은 문제를 화면 가득 한 문제씩 보여 줘요. 문제가 없으면 한 쪽씩 보여 줘요.'],
     ['풀이 칸이 넉넉해요', '문제 옆 빈 종이나 빈 칠판에 마음껏 쓸 수 있고, 쓴 것은 문제마다 따로 저장돼요.'],
-    ['수업 도구가 한곳에', '레이저(잠깐 보였다 사라지는 선), 가림막(답을 가렸다 여는 것), 타이머, 수업 녹화가 아래 막대에 있어요.'],
+    ['수업 도구가 한곳에', '레이저(잠깐 보였다 사라지는 선), 테이프(답을 가렸다 떼는 것), 타이머, 수업 녹화가 아래 막대에 있어요.'],
     ['넘기기와 끝내기', '아래 막대의 ‹ › 로 다음 문제로 가요. 끝낼 때는 왼쪽 위 「‹ 나가기」를 누르세요.'],
   ]) { const li = document.createElement('li'); const bt = document.createElement('b'); bt.textContent = t; const sp = document.createElement('span'); sp.textContent = d; li.append(bt, sp); ul.appendChild(li); }
   const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn filled ci-ok'; ok.textContent = '알겠어요, 시작하기';
@@ -259,6 +260,12 @@ async function startPresenter(displayId) {
   document.body.classList.add('cm-presenter');
   const ok = await openProjector(displayId, {
     onKey: (e) => { if (classKey(e)) e.preventDefault(); },
+    // 학생 화면의 작은 도구 칸 (지우개 · 펜 색)
+    tools: {
+      state: () => ({ tool: cm.tool === 'eraser' ? 'eraser' : 'pen', color: S.penColor, colors: [...new Set([...favColors('pen').filter(Boolean).slice(0, 4), S.penColor])].slice(0, 5) }),
+      color: (c) => { S.penColor = c; if (cm.tool !== 'pen' && cm.tool !== 'fn') setTool('pen'); updateBar(); },
+      eraser: () => { if (cm.tool === 'eraser') setTool(lastInk()); else setTool('eraser'); },
+    },
     onClosed: () => { if (cm.active) { root.classList.remove('presenter'); document.body.classList.remove('cm-presenter'); emit('presenter', false); toast('학생 화면 창이 닫혔어요'); } },
   });
   if (!ok) { root.classList.remove('presenter'); document.body.classList.remove('cm-presenter'); toast('학생 화면 창을 못 열었어요', true); return; }
@@ -1406,7 +1413,7 @@ function toggleCovers() {
     ...(g.pad ? padStrokes(g).filter(isTape) : []),
     ...marginStrokes(g).filter(isTape),
   ];
-  if (!covers.length && !tapes.length) { toast('이 화면에는 가림막·테이프가 없어요'); return; }
+  if (!covers.length && !tapes.length) { toast('이 화면에는 테이프가 없어요'); return; }
   const anyClosed = covers.some((c) => !c.open) || tapes.some((s) => !s.open);
   covers.forEach((c) => (c.open = anyClosed));
   tapes.forEach((s) => { if (anyClosed) s.open = true; else delete s.open; });

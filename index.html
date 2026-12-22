@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="stylesheet" href="ios.css">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data: blob:; style-src 'self' app: 'unsafe-inline'; script-src 'self' app: 'wasm-unsafe-eval'; worker-src 'self' app: blob:; connect-src 'self' app: data: blob: wss://rxwpwvrmjenicjicgzqz.supabase.co https://rxwpwvrmjenicjicgzqz.supabase.co; media-src 'self' app: blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data: blob:; style-src 'self' app: 'unsafe-inline'; script-src 'self' app: 'wasm-unsafe-eval'; worker-src 'self' app: blob:; connect-src 'self' app: data: blob: wss://inkover-room.kj998777.workers.dev; media-src 'self' app: blob: data:">
 <title>잉크오버</title>
 <meta name="theme-color" content="#17191C">
 <script src="lib/polyfills.mjs"></script><!-- 옛 iOS(15~17)에 없는 기능 먼저 채움 (12/09) -->
@@ -115,7 +115,7 @@
     <button class="tb btn" data-act="merge" hidden title="다른 창에 연 문서를 이 창의 문서 탭으로 모으기 (⌘⇧M) · ⌃Tab 으로 탭 넘기기"><svg><use href="#i-tabs"/></svg><span>창 모으기</span></button>
     <button class="tb btn inbox-btn" data-act="collect" title="PDF 모음함 — 연결한 폴더에 들어온 PDF를 묶어서 한 번에 인쇄"><svg><use href="#i-inbox"/></svg><span>모음함</span><b class="badge" id="collect-badge" hidden>0</b></button>
     <button class="tb btn" data-act="save" title="저장 (Ctrl+S)"><svg><use href="#i-save"/></svg><span>저장</span></button>
-    <button class="tb btn" data-act="export" title="내보내기 — 전체·고른 쪽 · 필기 포함·원본 그대로 · 가림막 열어서·닫은 채"><svg><use href="#i-export"/></svg><span>내보내기</span></button>
+    <button class="tb btn" data-act="export" title="내보내기 — 전체·고른 쪽 · 필기 포함·원본 그대로"><svg><use href="#i-export"/></svg><span>내보내기</span></button>
     <button class="tb btn icon" data-act="capture" title="영역 캡처 — 네모로 고른 곳만 사진으로 내보내기"><svg><use href="#i-capture"/></svg></button>
   </div>
   <div class="sep"></div>
@@ -125,13 +125,12 @@
   </div>
   <div class="sep"></div>
   <div class="group tools">
-    <button class="tool btn icon" data-tool="select" title="선택 — 가림막 열기/닫기, 이동·크기 조절 (V)"><svg><use href="#i-select"/></svg></button>
+    <button class="tool btn icon" data-tool="select" title="선택 — 테이프 떼기/붙이기 · 문제 상자 이동·크기 조절 (V)"><svg><use href="#i-select"/></svg></button>
     <button class="tool btn icon" data-tool="pen" data-ink="1" title="펜·형광펜·함수 — 누르면 마지막에 쓴 것, 한 번 더 누르면 설정 (P·H·Y)"><svg><use href="#i-pen"/></svg></button>
     <button class="tool btn icon" data-tool="eraser" title="지우개 (E) · 한 번 더 누르면 설정"><svg><use href="#i-eraser"/></svg></button>
     <button class="tool btn icon" data-tool="lasso" title="올가미 — 필기를 둘러서 옮기기·크기·색·복사 (S)"><svg><use href="#i-lasso"/></svg></button>
     <button class="tool btn icon" data-tool="laser" title="레이저 포인터 (L)"><svg><use href="#i-laser"/></svg></button>
     <button class="tool btn icon" data-tool="vanish" title="기화펜 — 쓰고 잠시 뒤 사라짐 (K)"><svg><use href="#i-vanish"/></svg></button>
-    <button class="tool btn icon" data-tool="cover" title="정답 가림막 그리기 (C)"><svg><use href="#i-cover"/></svg></button>
     <button class="tool btn icon" data-tool="region" title="문제 영역 지정 — 수업 모드에서 하나씩 크게 보기 (R)"><svg><use href="#i-region"/></svg></button>
   </div>
   <div class="group swatches" id="swatches"></div>
@@ -142,7 +141,7 @@
     <button class="tb btn icon" data-act="ocr" title="글자 인식(OCR) — 스캔본·글자가 깨진 PDF의 글자를 읽어 저장 (찾기가 바로 돼요)"><svg><use href="#i-ocr"/></svg></button>
     <button class="tb btn icon" data-act="clearpage" title="쪽 필기 모두 지우기 — 이 쪽 / 왼쪽 목록에서 고른 쪽 / 모든 쪽"><svg><use href="#i-eraser"/></svg></button>
     <button class="tb btn inbox-btn" data-act="study" title="테이프 복습 — 테이프로 가린 곳을 안키처럼 카드로 (숫자 = 오늘 복습할 것)"><svg><use href="#i-cards"/></svg><span>복습</span><b class="badge" hidden>0</b></button>
-    <button class="tb btn" data-act="covers-toggle" title="가림막 모두 열기 / 닫기"><svg><use href="#i-eye"/></svg><span>가림막 모두 열기</span></button>
+    <button class="tb btn" data-act="covers-toggle" title="테이프 모두 떼기 / 붙이기"><svg><use href="#i-eye"/></svg><span>테이프 모두 떼기</span></button>
     <label class="jump field" title="⌘F · 숫자: 그 번호 문제로 · 숫자+쪽: 그 쪽으로 · 글자: 문서에서 찾기(Enter 다음, ⇧Enter 이전) · 숫자를 글자로 찾으려면 따옴표 &quot;12&quot;"><svg><use href="#i-search"/></svg><input id="jump" type="text" placeholder="번호·쪽·글자 찾기" autocomplete="off" spellcheck="false"></label>
     <button class="tb btn icon" data-act="memo" hidden title="문제 메모 (J) — 화면 가운데 문제 · 글과 필기를 한 칸에"><svg><use href="#i-memo"/></svg></button>
     <button class="tb btn" data-act="detect" title="이 쪽(또는 선택한 쪽)의 문제 영역 자동 찾기"><svg><use href="#i-wand"/></svg><span>문제 찾기</span></button>
@@ -234,7 +233,7 @@
     <input id="cm-jump" class="field" type="text" inputmode="numeric" placeholder="번호" title="문제 번호로 바로 가기 (G)" autocomplete="off" spellcheck="false">
     <button class="cb btn lg icon" data-cm="next" title="다음 (→, 스페이스)"><svg><use href="#i-next"/></svg></button>
     <span class="cbsep"></span>
-    <button class="cb btn lg icon tool" data-tool="hand" title="손 — 가림막 열기 (V)"><svg><use href="#i-hand"/></svg></button>
+    <button class="cb btn lg icon tool" data-tool="hand" title="손 — 테이프 떼기 (V)"><svg><use href="#i-hand"/></svg></button>
     <button class="cb btn lg icon tool" data-tool="pen" data-ink="1" title="펜·형광펜·함수 (P·H·Y)"><svg><use href="#i-pen"/></svg></button>
     <button class="cb btn lg icon tool" data-tool="eraser" title="지우개 (E)"><svg><use href="#i-eraser"/></svg></button>
     <button class="cb btn lg icon tool" data-tool="lasso" title="올가미 (S)"><svg><use href="#i-lasso"/></svg></button>
@@ -242,7 +241,7 @@
     <button class="cb btn lg icon tool" data-tool="vanish" title="기화펜 (K)"><svg><use href="#i-vanish"/></svg></button>
     <span id="cm-swatches"></span>
     <span class="cbsep"></span>
-    <button class="cb btn lg icon" data-cm="covers" title="가림막 모두 열기/닫기 (C)"><svg><use href="#i-eye"/></svg></button>
+    <button class="cb btn lg icon" data-cm="covers" title="테이프 모두 떼기/붙이기 (C)"><svg><use href="#i-eye"/></svg></button>
     <button class="cb btn lg icon" data-cm="clear" title="이 화면 필기 지우기"><svg><use href="#i-clear"/></svg></button>
     <button class="cb btn lg icon" data-cm="board" title="빈 칠판 (B)"><svg><use href="#i-board"/></svg></button>
     <button class="cb btn lg icon" data-cm="chalk" title="칠판 모드 (D) — 빔프로젝터로 칠판에 쏠 때: 종이는 검정, 글씨는 분필색"><svg><use href="#i-chalk"/></svg></button>
@@ -297,7 +296,7 @@
       </div>
       <input type="text" id="pd-custom" class="field" placeholder="예: 1-3, 5, 8-10">
       <label class="row tg"><span>필기 함께 인쇄</span><input type="checkbox" class="sw-tg" id="pd-ink"></label>
-      <label class="row tg"><span>가림막 부분은 흰색으로 지워서 인쇄 (학생용)</span><input type="checkbox" class="sw-tg" id="pd-white"></label>
+      <label class="row tg"><span>테이프로 가린 곳은 흰색으로 지워서 인쇄 (학생용)</span><input type="checkbox" class="sw-tg" id="pd-white"></label>
       <label class="row tg" title="스캔본의 누런 종이 배경·뒷면 비침을 하얗게 해서 보내요. 프린터로 가는 양이 1/3~1/4로 줄어 빨리 나와요. 색과 글자는 그대로예요."><span>스캔 쪽 배경 하얗게 (빨리 인쇄)</span><input type="checkbox" class="sw-tg" id="pd-clean"></label>
       <div class="printer-box">
         <label class="row-label" for="pd-printer">프린터</label>
@@ -428,7 +427,7 @@
       </div>
     </div>
     <label class="chk"><input type="checkbox" id="cl-ink"> 필기 함께</label>
-    <label class="chk"><input type="checkbox" id="cl-white"> 가림막 흰색으로 (학생용)</label>
+    <label class="chk"><input type="checkbox" id="cl-white"> 테이프 가린 곳 흰색으로 (학생용)</label>
     <label class="chk" title="양면 인쇄 때 다음 파일이 앞 파일의 뒷면에 붙지 않게 빈 면을 넣어요"><input type="checkbox" id="cl-newsheet"> 파일마다 새 장에서 시작 (양면용)</label>
     </div>
     </div>

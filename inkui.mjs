@@ -303,10 +303,20 @@ export function openPopover(anchor, opt) {
   const me = pop;
   const place = () => { if (pop !== me) return;
   const r = anchor.getBoundingClientRect();
+  pop.style.maxHeight = ''; pop.style.overflowY = '';
   const pw = pop.offsetWidth, ph = pop.offsetHeight;
   let x = Math.min(window.innerWidth - pw - 8, Math.max(8, r.left + r.width / 2 - pw / 2));
   let y = r.bottom + 8;
-  if (y + ph > window.innerHeight - 8) y = Math.max(8, r.top - ph - 8);
+  if (y + ph > window.innerHeight - 8) {
+    // (12/14) 아래에도 위에도 다 안 들어가면(가로 아이패드에서 펜 설정 창이 길어져 누른 단추와 위 막대를 덮었음) 넓은 쪽에 두고 창 안에서 스크롤
+    const below = window.innerHeight - 8 - (r.bottom + 8), above = r.top - 16;
+    if (ph <= above) y = r.top - ph - 8;
+    else if (Math.max(below, above) >= 260) {
+      const h = Math.max(below, above);
+      y = below >= above ? r.bottom + 8 : 8;
+      pop.style.maxHeight = h + 'px'; pop.style.overflowY = 'auto';
+    } else y = Math.max(8, r.top - ph - 8);
+  }
   // 세로 도구 칸(왼쪽·오른쪽)이면 옆에
   const vz = anchor.closest && anchor.closest('#toolpill.v');
   if (vz) {
@@ -510,6 +520,7 @@ function buildInk0(pop, opt, refresh) {
   if (tape) { pop.appendChild(toggle('일직선만', INK.tapeLine, (v) => { INK.tapeLine = v; saveInk(); }, '테이프를 어떻게 그어도 시작과 끝을 잇는 곧은 줄로')); return; }
   if (hl) pop.appendChild(adv(toggle('항상 곧은 줄', INK.hlStraight, (v) => { INK.hlStraight = v; saveInk(); }, '형광펜을 늘 반듯한 직선으로 (끄면 그리고 잠깐 멈출 때만)')));
   else pop.appendChild(toggle('그리고 멈추면 도형으로', INK.shapeHold, (v) => { INK.shapeHold = v; saveInk(); }, '선·원·네모·세모를 그리고 손을 떼지 않고 잠깐 멈추면 반듯한 도형이 돼요'));
+  if (!document.documentElement.classList.contains('ios')) pop.appendChild(toggle('펜 옆 단추로 지우기', INK.barrelErase !== false, (v) => { INK.barrelErase = v; saveInk(); }, '펜 타블렛 펜의 옆 단추를 누른 채 쓰면 그 획만 지우개가 돼요'));
   pop.appendChild(adv(toggle('펜 끝 미리보기', INK.hoverTip, (v) => { INK.hoverTip = v; saveInk(); }, '펜을 화면에 대기 전에 잉크가 찍힐 자리를 지금 색·굵기 점으로 보여 줘요 (펜슬 호버·마우스)')));
   pop.appendChild(adv(toggle('펜슬을 띄우면 레이저', INK.hoverLaser, (v) => { INK.hoverLaser = v; saveInk(); }, '펜슬을 화면에서 살짝 띄운 채 움직이면 레이저 포인터, 대면 필기 (호버되는 아이패드+펜슬, 사이드카)')));
   pop.appendChild(toggle('펜 꾹 누르면 고르기', INK.holdSelect !== false, (v) => { INK.holdSelect = !!v; saveInk(); }, '펜슬을 대고 0.5초 가만히 있으면 올가미가 돼요 — 그대로 끌면 둘러 고르기, 떼면 그 자리 필기·사진 하나 고르기'));

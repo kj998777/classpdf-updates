@@ -1565,6 +1565,7 @@ function attachObjInput(d, i) {
       if (!moved && kind === 'covers') obj.open = !obj.open;
       // 문제 상자를 끌지 않고 터치: 고치기 메뉴 (번호 바꾸기·나누기·합치기)
       if (!moved && kind === 'regions' && regionHooks.tap) { regionHooks.tap(i, obj, d, { x: e.clientX, y: e.clientY, ny: sy }); return; }
+      if (moved && kind === 'regions') delete obj.unsure; // (12/11) 사람이 끌어 맞춘 상자 = 확인함
       annChanged(i);
     };
     d.addEventListener('pointermove', move);

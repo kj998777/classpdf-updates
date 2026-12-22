@@ -1,7 +1,8 @@
 // 문서 글자 + 문제 번호 (문서마다 한 번만): PDF 글자 → 없으면(스캔본) 맥 글자 인식(Vision)
 import { S, pageText, renderPage, pageGray } from './core.mjs';
 import { pickEngine, ocrCanvas } from './ocrlocal.mjs';
-import { findProblemAnchors, needsScan, pageGarbled, scannedAnchors, fillAnchorGaps, addSubAnchors, addSections, imageNumberBook, betterByCue } from './lib/detect.mjs';
+import { findProblemAnchors, needsScan, pageGarbled, scannedAnchors, fillAnchorGaps, addSubAnchors, addSections, imageNumberBook, betterByCue, gapFill, photoNumbers, dupPages, withoutDup, copyDupAnchors } from './lib/detect.mjs';
+import { modelFill } from './lib/detect/modelfill.mjs';
 
 const OCR_W = 1800; // 글자 인식용 쪽 그림 가로 크기(px)
 // 자체 인식이 쪽 전체에서 글자 자리를 찾을 때의 긴 변 크기. 원래 크기(2400)보다 줄인 1600 이 문제 번호를 더 잘 찾고(올림포스 7쪽: 58개 중 47 → 57) 빠름
@@ -13,6 +14,8 @@ let cache = { v: -1, p: null };
 //  자체 인식(WASM 한 줄기)은 겹쳐 돌릴 수 없어 예전처럼 하나씩
 const OCR_PAR = 2, STRIP_PAR = 3, STRIP_AHEAD = 4, TEXT_PAR = 6;
 /** 0..n-1 을 limit 개씩 겹쳐 돌리고 결과는 차례대로 */
+// 점검용(맥 측정 도구만 켬): 단계마다 번호를 로그로 — globalThis.__detDbg = [쪽 번호…]
+const dbgA = (tag, A) => { try { const P = globalThis.__detDbg; if (!P || !A) return; for (const p of P) say(`[찾기] dbg ${tag} ${p}: ` + (A[p] || []).map((a) => `${a.label || a.n}@${a.x.toFixed(3)},${a.y.toFixed(3)}${a.filled || a.guessed ? '?' : ''}`).join(' ')); } catch {} };
 async function pool(n, limit, fn) {
   const out = new Array(n); let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, n) }, async () => { while (next < n) { const k = next++; out[k] = await fn(k); } }));
@@ -31,6 +34,30 @@ const OCR_NW = 2000; // 예전 길에서 쪽 그림이 실제로 만들어지던
 const OCR_PAR_N = 3;
 let nativeOcrBad = 0;
 const nativeOcrOk = () => { const nv = window.native; return !!(nv && nv.platform === 'ios' && nv.ocrPdfPage && S.path && S.nativeV === S.docVersion && nativeOcrBad < 3 && !window.__noNativeOcr); };
+// (12/13) 번호 찾기 모델(numdet 5판)로 빈칸 채우기 — lib/detect/modelfill.mjs. 모델·상자 글자 읽기는 네이티브(NumFill.swift)
+//  넣은 번호는 guessed 라 화면에서 '확인 필요'로 보임. 끄기: window.__noModelFill = true
+let modelHas = null;
+async function modelFillStep(r, progress, v) {
+  try {
+    const nv = window.native;
+    if (!r || !r.anchors || window.__noModelFill || !(nv && nv.numFill && S.path && S.nativeV === S.docVersion) || v !== S.docVersion) return r;
+    if (modelHas == null) { const h = await nv.numFill({ op: 'has' }).catch(() => null); modelHas = !!(h && h.ok); }
+    if (!modelHas) return r;
+    const T = performance.now();
+    let bad = 0, ms = 0;
+    // 학습·검증 때와 같게 쪽 세로가 2200 이 되는 가로
+    const wOf = (p) => { const z = S.sizes[p] || { w: 1, h: 1.414 }; return Math.max(400, Math.min(4096, Math.round(2200 * z.w / z.h))); };
+    const ask = async (job) => { if (bad >= 3) return null; const o = await nv.numFill({ path: S.path, w: wOf(job.page), ...job }).catch(() => null); if (!o || o.error) { bad++; return null; } bad = 0; ms += o.ms || 0; return o; };
+    const io = {
+      detect: async (p) => { const o = await ask({ op: 'detect', page: p }); return o && Array.isArray(o.dets) ? o.dets : null; },
+      read: async (p, boxes, mode) => { const o = await ask({ op: 'read', page: p, boxes, mode }); return o && Array.isArray(o.res) ? o.res : null; },
+    };
+    const out = await modelFill(r.anchors, io, { budgetMs: 90000, trace: !!window.__mfTraceOn, alive: () => v === S.docVersion, progress: (i, n) => { if (progress) progress(`빠진 번호 한 번 더 찾는 중… ${i + 1}/${n}쪽`); } });
+    if (out.pages || out.why) say(`[찾기] 모델 채우기: 빈칸 쪽 ${out.pages}쪽 · 넣음 ${out.added.length}개${out.replaced ? `(짐작 ${out.replaced}개 바꿈)` : ''}${out.added.length ? ' (' + out.added.slice(0, 8).map(([p, n]) => `${p + 1}쪽 ${n}`).join(', ') + ')' : ''}${out.rej && out.rej.length ? ` · 거름 ${out.rej.length}` : ''}${out.read != null ? ` · 읽은 후보 ${out.read}(안 읽음 ${out.skipped})` : ''}${out.why ? ' · ' + out.why : ''} · ${secs(T)}초`);
+    if (window.__mfTraceOn) window.__mfTrace = { A: r.anchors.map((l) => (l || []).map((a) => [a.n, +a.x.toFixed(3), +a.y.toFixed(3), a.sub ? 1 : 0, a.label || null, a.guessed || a.filled ? 1 : 0])), trace: out.trace || null, added: out.added, why: out.why }; // 채점 틀이 판정 기록을 가져감
+    return out.added.length ? { ...r, anchors: out.anchors, model: out.added.length } : r;
+  } catch (err) { console.warn('model fill', err); return r; }
+}
 /** → { lines } | null (못 하면 null → 예전 길) */
 async function nativePageOcr(i, boost, strip) {
   if (!nativeOcrOk()) return null;
@@ -96,7 +123,7 @@ export function docTexts(progress) {
   const sink = { fn: progress || null };
   progress = (m) => { if (sink.fn) sink.fn(m); };
   const v = S.docVersion;
-  const p = (async () => {
+  const p0 = (async () => {
     const n = S.sizes.length;
     const T0 = performance.now();
     const texts = await pool(n, TEXT_PAR, async (i) => {
@@ -122,7 +149,7 @@ export function docTexts(progress) {
             let a3 = a2;
             const banned = a2.banned || [], isBanned = (p, x, y) => banned.some((b) => b.p === p && Math.abs(b.y - y) < 0.012 && Math.abs(b.x - x) < 0.04);
             try { a3 = await zoomGaps(a2, progress, isBanned, mixed); } catch (err) { console.warn('zoom gaps', err); }
-            return { texts: mixed, anchors: addSections(mixed, addSubAnchors(mixed, a3)), scanned: false, ocr: true, hybrid: byPage.size };
+            return { texts: mixed, anchors: gapFill(mixed, addSections(mixed, addSubAnchors(mixed, a3))), scanned: false, ocr: true, hybrid: byPage.size };
           }
         }
       }
@@ -148,7 +175,7 @@ export function docTexts(progress) {
                 if (count(a3) >= count(a2)) { mixed = mixed2; a2 = a3; }
               }
             }
-            return { texts: mixed, anchors: addSections(mixed, addSubAnchors(mixed, a2)), scanned: false, ocr: true, hybrid: byPage.size };
+            return { texts: mixed, anchors: gapFill(mixed, addSections(mixed, addSubAnchors(mixed, a2))), scanned: false, ocr: true, hybrid: byPage.size };
           }
         }
       }
@@ -176,11 +203,11 @@ export function docTexts(progress) {
               for (let q = p + 1; q < n && hi == null; q++) { const v2 = nums(anchors[q]); if (v2.length) hi = Math.min(...v2); }
               if ((lo == null || Math.min(...mine) > lo) && (hi == null || Math.max(...mine) < hi) && (lo == null || Math.min(...mine) <= lo + 3)) { out[p] = a2[p]; add += mine.length; }
             }
-            if (add) { say(`[찾기] 글자 없는 쪽에서 번호 ${add}개 보탬`); return { texts: mixed, anchors: addSections(mixed, addSubAnchors(mixed, out)), scanned: false, ocr: true, hybrid: got.length }; }
+            if (add) { say(`[찾기] 글자 없는 쪽에서 번호 ${add}개 보탬`); return { texts: mixed, anchors: gapFill(mixed, addSections(mixed, addSubAnchors(mixed, out))), scanned: false, ocr: true, hybrid: got.length }; }
           }
         }
       }
-      return { texts, anchors: addSections(texts, addSubAnchors(texts, anchors)), scanned: false, ocr: false };
+      return { texts, anchors: gapFill(texts, addSections(texts, addSubAnchors(texts, anchors))), scanned: false, ocr: false };
     }
     // 스캔본: 맥 글자 인식으로 읽어서 글자 PDF와 같은 방식으로
     const T1 = performance.now();
@@ -192,6 +219,10 @@ export function docTexts(progress) {
     }
     say(`[찾기] 스캔 글자 인식 ${n}쪽 ${secs(T1)}초${r.cached ? ` (저장해 둔 ${r.cached}쪽)` : ''}${nativeOcrOk() ? ' · 바로 읽기' : ''}`);
     if (r.texts) {
+      // (12/11) 같은 쪽이 두 번 든 스캔·풀이 쪽에 문제를 다시 실은 책: 겹친 쪽은 번호 줄기에서 빼고, 끝에 앞 쪽 번호를 그 자리에 붙임
+      const dup = dupPages(r.texts), fullTexts = r.texts;
+      if (dup.size) { r = { ...r, texts: withoutDup(r.texts, dup) }; say(`[찾기] 겹친 쪽 ${dup.size}개 (${[...dup].slice(0, 6).map(([q, o]) => `${o + 1}→${q + 1}`).join(' ')})`); }
+      const undup = (A, T) => ({ anchors: copyDupAnchors(fullTexts, A, dup), texts: dup.size ? T.map((t, i) => (dup.has(i) ? fullTexts[i] : t)) : T });
       let a2 = findProblemAnchors(r.texts, { ocr: true });
       // 번호를 못 찾은 쪽이 많으면(옅은 색의 가는 번호를 쓰는 문제집): 그 쪽들만 색 글자를 진하게 해서 한 번 더 읽고, 새로 읽힌 글자를 보탬
       try {
@@ -226,9 +257,13 @@ export function docTexts(progress) {
       if (count(a2) < 3 && r.texts.length <= 60 && v === S.docVersion) {
         try {
           const T4 = performance.now();
-          const mixed = await zoomFew(r.texts, progress, v);
+          let mixed = await zoomFew(r.texts, progress, v);
+          // (12/11 아이패드) 큰 'N.' 이 줄에 혼자 있는 시험지는 문제 안에 원래 책의 번호('9. 실수 전체의…')가 또 있음 →
+          //  혼자 있는 번호가 3개 넘게 차례대로 있으면, 그 단 자리의 '번호+글' 줄은 번호가 아닌 글로 봄 (아이패드에서 7·8·9 가 안쪽 번호에 붙던 것)
+          const bare = bareLabelOnly(mixed || r.texts);
+          if (bare) mixed = bare.texts;
           const a3 = mixed ? findProblemAnchors(mixed, { ocr: true }) : null;
-          say(`[찾기] 번호 적은 스캔: 번호 줄 띠 다시 읽기 ${secs(T4)}초 · 번호 ${count(a2)} → ${count(a3)}`);
+          say(`[찾기] 번호 적은 스캔: 번호 줄 띠 다시 읽기 ${secs(T4)}초 · 번호 ${count(a2)} → ${count(a3)}${bare ? ` · 혼자 있는 번호 ${bare.labels.join(',')} (안쪽 번호 ${bare.off}개 뺌)` : ''}`);
           if (a3 && count(a3) >= 3 && count(a3) > count(a2)) { r.texts = mixed; a2 = a3; }
         } catch (err) { console.warn('zoom few', err); }
       }
@@ -238,21 +273,33 @@ export function docTexts(progress) {
         // 번호 틀이 '번호 아님'으로 뺀 자리(제목·보기·꼬리말…)는 아래 두 채우기가 다시 넣지 못하게
         const banned = a2.banned || [];
         const isBanned = (p, x, y) => banned.some((b) => b.p === p && Math.abs(b.y - y) < 0.012 && Math.abs(b.x - x) < 0.04);
+        dbgA('첫', a2);
         try {
           const before = a2;
           const f2 = await fillGaps(a2, r.texts, progress);
           a2 = banned.length ? f2.map((l, p) => l.filter((a) => (before[p] || []).includes(a) || !isBanned(p, a.x, a.y))) : f2;
         } catch (err) { console.warn('fill gaps', err); }
         const T3 = performance.now();
+        dbgA('모양', a2);
         try { a2 = await zoomGaps(a2, progress, isBanned, r.texts); } catch (err) { console.warn('zoom gaps', err); }
+        dbgA('띠', a2);
         say(`[찾기] 빠진 번호 그림 ${((T3 - T2) / 1000).toFixed(1)}초 · 띠 다시 읽기 ${secs(T3)}초 · 모두 ${secs(T0)}초`);
-        a2 = addSections(r.texts, addSubAnchors(r.texts, a2)); // 단답형·서답형, 선택과목 이름
-        return { texts: r.texts, anchors: a2, scanned: true, ocr: true };
+        a2 = gapFill(r.texts, addSections(r.texts, addSubAnchors(r.texts, a2))); // 단답형·서답형, 선택과목 이름 → 번호 차례 빈칸 메우기
+        dbgA('끝', a2);
+        const u = undup(a2, r.texts);
+        return { texts: u.texts, anchors: u.anchors, scanned: true, ocr: true };
       }
-      return { texts, anchors: null, scanned: true, ocr: false, ocrError: '글자 인식으로 번호를 못 찾음' };
+      // (12/11) 문제 한두 개를 찍은 폰 사진: '0697' 같은 세·네 자리 번호 아래로 글이 이어지면 그것을 문제로
+      if (r.texts && r.texts.length <= 3) {
+        const ph = photoNumbers(r.texts);
+        if (count(ph) >= 1) { say(`[찾기] 사진 속 문제 번호 ${count(ph)}개`); return { texts: r.texts, anchors: ph, scanned: true, ocr: true }; }
+      }
+      return { texts, anchors: null, scanned: true, ocr: false, ocrRead: r.texts.length > 3, ocrError: '글자 인식으로 번호를 못 찾음' }; // ocrRead: 글자는 읽었는데 번호가 없었음 (사진 한두 장은 예전대로 그림 모양으로)
     }
     return { texts, anchors: null, scanned: true, ocr: false, ocrError: r.error };
   })();
+  // (12/13) 규칙 길이 끝난 뒤, 번호 차례에 빈칸이 남은 쪽만 번호 찾기 모델로 한 번 더 (모델이 든 앱·디스크 파일 그대로일 때만)
+  const p = p0.then((r) => modelFillStep(r, progress, v));
   cache = { v, p, sink };
   p.then((r) => { if (cache.p === p) cache.r = r; }, () => {});
   p.catch(() => { if (cache.p === p) cache = { v: -1, p: null }; });
@@ -485,6 +532,30 @@ async function zoomFew(texts, progress, v) {
   }
   if (src) src.width = src.height = 0;
   return added ? out : null;
+}
+
+/**
+ * (12/11) 줄에 'N.' 만 혼자 있는 번호(큰 문제 번호)가 읽는 차례대로 3개 넘게 늘어나면, 그 번호들이 선 세로줄 근처에서
+ * '번호. 글…' 로 시작하는 줄(원래 책의 문제 번호를 함께 찍은 것)의 앞 번호를 떼어 낸 글자 목록을 돌려줌. 아니면 null
+ */
+function bareLabelOnly(texts) {
+  if (!texts) return null;
+  const lab = [];
+  texts.forEach((t, p) => (t.items || []).forEach((o) => {
+    const m = /^(\d{1,2})\s*[.)]$/.exec(String(o.str || '').trim());
+    if (m && (o.x < 0.2 || (o.x > 0.45 && o.x < 0.7))) lab.push({ p, n: +m[1], x: o.x, y: o.y, col: o.x > 0.45 ? 1 : 0 });
+  }));
+  lab.sort((a, b) => a.p - b.p || a.col - b.col || a.y - b.y);
+  for (let i = lab.length - 1; i > 0; i--) if (lab[i].n === lab[i - 1].n && lab[i].p === lab[i - 1].p) lab.splice(i, 1); // 같은 번호를 두 번 읽은 것
+  if (lab.length < 3 || !lab.every((l, i) => !i || l.n > lab[i - 1].n)) return null;
+  const xs = [0, 1].map((c) => lab.filter((l) => l.col === c).map((l) => l.x));
+  let off = 0;
+  const out = texts.map((t) => ({ items: (t.items || []).map((o) => {
+    const m = /^[^\d가-힣A-Za-z①-⑳]{0,2}\d{1,2}\s*[.)]\s*(\S.*)$/.exec(String(o.str || '').trim());
+    if (!m || !xs[o.x > 0.45 ? 1 : 0].some((cx) => Math.abs(cx - o.x) < 0.04)) return o;
+    off++; return { ...o, str: m[1] };
+  }) }));
+  return off ? { texts: out, labels: lab.map((l) => l.n), off } : null;
 }
 
 /** 번호가 빈 곳(2 다음 4 등)과 맨 앞이 있는 쪽만 그림 모양 후보를 구해 채움 */

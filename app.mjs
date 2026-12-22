@@ -10,7 +10,7 @@ import { renderInkControls, openPopover, closePopover, popoverOpen, savePrefs, i
 import { clearSelection, hasSelection, copySelection, deleteSelection, hasClipboard } from './ink/selection.mjs';
 import { normalizeAnn, rotatePageAnn, emptyPageAnn, moveOrder, reorder, parsePageRange } from './lib/geometry.mjs';
 import * as C from './lib/compose.mjs';
-import { regionsFromAnchors, scannedAnchors, numberScannedAnchors } from './lib/detect.mjs';
+import { regionsFromAnchors, scannedAnchors, numberScannedAnchors, photoRegions } from './lib/detect.mjs';
 import { PAPERS } from './lib/papers.mjs';
 import { setupConnector } from './connector.mjs';
 import { setupUpdate, _showUpdate } from './update.mjs';
@@ -24,7 +24,7 @@ import { ndInit, ndGate, ndPath, ndDocOff, ND } from './nativedoc.mjs';
 import { setupSidebar, buildThumbs, refreshMarks, targetPages } from './sidebar.mjs';
 import { toggleViewMemo } from './viewmemo.mjs';
 import { togglePanel as noteRecPanel } from './noterec.mjs';
-import { enterClassMode, exitClassMode, classResumed, isClassMode, classKey, classRefresh, classRebuild, classRestore, classTapAt, classGesture, classSetTool, classBoardUndo } from './classmode.mjs';
+import { enterClassMode, exitClassMode, classResumed, isClassMode, classKey, classRefresh, classRebuild, classRestore, classTapAt, classGesture, classSetTool, classTool, classBoardUndo } from './classmode.mjs';
 import './cmextras.mjs';
 import { openPlayer } from './cmteacher.mjs';
 import './classink.mjs';
@@ -64,14 +64,14 @@ const stem = (p) => basename(p).replace(/\.pdf$/i, '');
 
 // ================= 도구 =================
 const HINTS = {
-  select: '가림막을 누르면 열림/닫힘 · 끌어서 이동 · 모서리로 크기 조절',
+  select: '테이프를 누르면 떼기/붙이기 · 문제 상자는 끌어서 이동 · 모서리로 크기 조절',
   pen: '펜 · 숫자 1~3 즐겨찾는 색 · 그리고 멈추면 도형 · 펜 버튼을 한 번 더 누르면 설정',
   hl: '형광펜 · 숫자 1~3 색 · 그리고 멈추면 곧은 줄',
   eraser: '지우개 · 지우개 버튼을 한 번 더 누르면 부분 지우기·크기·형광펜만',
   lasso: '올가미 · 필기를 둘러서 고르면 옮기기·크기·색·복제·복사(⌘C)·삭제 · ⌘V 붙여넣기',
   laser: '레이저 포인터 · 기록되지 않아요',
   vanish: '기화펜 · 쓰고 잠시 뒤 스르르 사라짐 (기록되지 않음) · 시간·굵기는 설정 › 펜',
-  tape: '테이프 · 가릴 곳 위로 끌어 붙이기 · 터치하면 떼기/붙이기 · 손 도구로도 터치 · C(수업)·가림막 모두 열기로 한꺼번에',
+  tape: '테이프 · 가릴 곳 위로 끌어 붙이기 · 터치하면 떼기/붙이기 · 손 도구로도 터치 · C(수업)·테이프 모두 떼기로 한꺼번에',
   fn: '함수 그리기 · 그래프 개형을 대충 그리고 떼면 고른 함수 꼴로 반듯하게 · 다항은 차수 자동',
   cover: '정답 위에 끌어서 가림막을 만드세요 · 누르면 열림/닫힘',
   region: '문제 하나를 끌어서 감싸세요 · 수업 모드에서 이 순서대로 크게 보여요',
@@ -81,7 +81,7 @@ const HINTS_TOUCH = {
   pen: '펜 · 그리고 멈추면 도형 · 펜 버튼을 한 번 더 누르면 설정',
   hl: '형광펜 · 그리고 멈추면 곧은 줄',
   lasso: '올가미 · 필기를 둘러서 고르면 옮기기·크기·색·복제·복사·삭제',
-  tape: '테이프 · 가릴 곳 위로 끌어 붙이기 · 터치하면 떼기/붙이기 · 손 도구로도 터치 · 가림막 모두 열기로 한꺼번에',
+  tape: '테이프 · 가릴 곳 위로 끌어 붙이기 · 터치하면 떼기/붙이기 · 손 도구로도 터치 · 테이프 모두 떼기로 한꺼번에',
 };
 
 // 상태 줄 도움말: 도구를 바꾼 뒤 4초만 보이고 사라짐 (그 뒤엔 쪽 번호·배율만) — 문서가 없을 땐 아예 안 보임(styles.css)
@@ -94,7 +94,7 @@ function showHint(text) {
   h.classList.toggle('off', !text);
   if (text) hintT = setTimeout(() => h.classList.add('off'), 4000);
   // 아래 상태 줄을 없앤 뒤(11/17): 도움말은 잠깐 알림으로 (문서가 열려 있을 때만). 같은 도움말은 두 번까지만 — 도구를 바꿀 때마다 뜨면 귀찮음
-  if (text && S.pdf) {
+  if (text && S.pdf && !document.body.classList.contains('studying')) { // (12/20) 테이프 복습 중엔 안 띄움 — 평가 단추(어려움·알맞음)를 몇 초 덮던 것
     let seen = {};
     seen = ls.get('hintSeen', {}) || {};
     if ((seen[text] || 0) < 2) {
@@ -722,6 +722,31 @@ let pageSaveTimer = 0;
 let penDown = 0;
 addEventListener('pointerdown', () => { penDown++; }, { capture: true, passive: true });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { penDown = Math.max(0, penDown - 1); }, { capture: true, passive: true });
+// (12/20) 펜 타블렛: 펜 옆 단추를 누른 채(또는 펜 뒤 지우개 끝으로) 쓰면 그 획만 지우개, 떼면 쓰던 펜으로.
+// 드라이버에서 옆 단추를 '지우개'로 두면 지우개 끝 신호(button 5 · buttons 32)로, 기본값(오른쪽 클릭)이면 button 2 · buttons 2 로 옴 — 둘 다 받음 (뒤쪽은 펜 설정에서 끌 수 있음)
+let penErasePrev = null, penBarrelT = 0, penBtnLogged = 0;
+const penEraseSignal = (e) => {
+  if (e.pointerType !== 'pen') return false;
+  if ((e.buttons & 32) || e.button === 5) return true;
+  return INK.barrelErase !== false && (!!(e.buttons & 2) || e.button === 2);
+};
+addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'pen' && (e.button !== 0 || (e.buttons & ~1)) && penBtnLogged < 5) { penBtnLogged++; console.log(`[펜 단추] button ${e.button} · buttons ${e.buttons}`); }
+  if (!penEraseSignal(e)) return;
+  penBarrelT = Date.now();
+  if (penErasePrev) return;
+  const cur = isClassMode() ? classTool() : S.tool;
+  if (!isInkTool(cur)) return; // 지우개·올가미·손 도구일 땐 그대로
+  penErasePrev = { tool: cur, id: e.pointerId };
+  setTool('eraser');
+}, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => {
+  if (!penErasePrev || e.pointerId !== penErasePrev.id) return;
+  const back = penErasePrev.tool; penErasePrev = null;
+  setTimeout(() => setTool(back), 0); // 지우개가 이번 뗌을 다 처리한 뒤에
+}, true);
+// 옆 단추가 오른쪽 클릭으로 오면 쪽 메뉴가 같이 뜸 → 방금 옆 단추로 지웠으면 안 띄움
+addEventListener('contextmenu', (e) => { if (INK.barrelErase !== false && Date.now() - penBarrelT < 1200) { e.preventDefault(); e.stopPropagation(); } }, true);
 function idleFlush() {
   if (penDown) { clearTimeout(saveTimer); saveTimer = setTimeout(idleFlush, 700); return; }
   if (window.requestIdleCallback) requestIdleCallback(() => flushAnn(), { timeout: 1500 }); else flushAnn();
@@ -1221,7 +1246,7 @@ function toggleAllCovers() {
   const all = S.ann.flatMap((a) => a.covers);
   // 테이프: 쪽 판서 + 수업 옆 백지·둘레 판서
   const tapes = S.ann.flatMap((a) => [a.strokes, ...Object.values(a.pads || {}), ...Object.values(a.margins || {})].flat().filter((s) => s && s.tool === 'tape'));
-  if (!all.length && !tapes.length) { toast('가림막·테이프가 없어요. 가림막 도구(C)나 테이프로 정답 위를 끌어 만드세요.'); return; }
+  if (!all.length && !tapes.length) { toast('테이프가 없어요. 테이프 도구로 가릴 곳 위를 끌어 붙이세요.'); return; }
   const anyClosed = all.some((c) => !c.open) || tapes.some((s) => !s.open);
   all.forEach((c) => (c.open = anyClosed));
   tapes.forEach((s) => { if (anyClosed) s.open = true; else delete s.open; });
@@ -1274,7 +1299,12 @@ async function detectProblems(pagesOverride) {
     let anchors = doc.anchors;
     ocrNote = doc.scanned ? (doc.ocr ? 'ocr' : doc.ocrError || '') : '';
     const grays = new Map();
+    let shapeDoc = false; // (12/11) 번호 글자를 하나도 못 읽고 그림 모양으로만 매긴 문서 — 모든 상자가 짐작
+    // (12/14) 글자는 잘 읽었는데 번호가 없던 스캔(해설 주간지 JUST N+): 그림 모양 찾기가 옆 메모의 글머리표(•)를 번호로 보고 상자 36개를 매겼음
+    //  → 글자를 읽은 문서는 그림 모양으로 넘어가지 않고 '번호 없음'으로 둠 (그림 모양 찾기는 글자 인식이 아예 안 될 때만)
+    if (!anchors && doc.ocrRead && !window.__shapeAfterOcr) anchors = S.sizes.map(() => []);
     if (!anchors) {
+      shapeDoc = true;
       // 글자 인식이 안 되면: 그림에서 단 왼쪽 끝의 "번호." 을 찾고 과목별로 번호 매김
       const per = [];
       // (12/11 속도) 기기 엔진이 그린 쪽 그림으로, 다음 두 쪽을 미리 (스캔 쪽을 pdf.js 로 풀면 쪽마다 몇 초)
@@ -1291,6 +1321,7 @@ async function detectProblems(pagesOverride) {
     const tBox = performance.now();
     // (12/07 속도) 스캔본: 쪽 그림은 기기 엔진으로, 다음 두 쪽 것을 미리 걸어 둠 (상자 셈·차례는 그대로)
     const ahead = new Map();
+    let slowPdfjs = 0; // pdf.js 로 쪽 그림이 느렸던 횟수
     const grayAt = (i) => { if (grays.has(i)) return grays.get(i); if (!ahead.has(i)) { const pr = grayPage(i, 1000); pr.catch(() => {}); ahead.set(i, pr); } return ahead.get(i); };
     for (let qi = 0; qi < pages.length; qi++) {
       const i = pages[qi];
@@ -1301,18 +1332,33 @@ async function detectProblems(pagesOverride) {
         const g = anchors[i].length ? await grayAt(i) : null;
         ahead.delete(i);
         regs = anchors[i].length ? regionsFromAnchors(g.gray, g.w, g.h, anchors[i], { scanned: true, items: (doc.texts && doc.texts[i] && doc.texts[i].items) || null }) : [];
+        // (12/11) 폰 사진: 바탕이 회색이라 잉크 상자가 안 나온 번호는 글자 자리로 상자를 만듦
+        if (anchors[i].some((a) => a.photo)) {
+          const have = new Set(regs.map((r) => r.n));
+          const miss = anchors[i].filter((a) => a.photo && !have.has(a.n));
+          if (miss.length) regs = regs.concat(photoRegions(miss, (doc.texts && doc.texts[i] && doc.texts[i].items) || []));
+        }
       } else if (anchors[i].length) {
         // (12/11 속도) 아이패드: 글자 PDF 도 기기 엔진이 그린 쪽 그림으로 + 다음 두 쪽을 미리 (웹뷰의 pdf.js 는 화면 스레드에서 한 쪽씩 그림)
         //  맥은 pdf.js 가 글자 쪽을 더 빨리 그림(쪽당 0.06초, 재 봄) → 그대로. 기기 엔진이 없으면(윈도우·안드로이드·쪽 편집 뒤) pdf.js 로 한 쪽씩
         let gg;
-        if (nativeGrayOk() && (window.native.platform === 'ios' || window.__grayTextNative)) {
+        //  (12/11) 단, 쪽이 그림으로 무거운 책(그림 번호 책 249쪽: pdf.js 로 쪽마다 1~3초 → 문제 찾기 10분 넘음)은 pdf.js 가 0.4초 넘게 걸린 쪽이 두 번 나오면 남은 쪽은 기기 엔진으로
+        if (nativeGrayOk() && (window.native.platform === 'ios' || window.__grayTextNative || slowPdfjs >= 2)) {
           for (let k = qi; k < Math.min(pages.length, qi + 3); k++) if (anchors[pages[k]].length) grayAt(pages[k]);
           gg = await grayAt(i); ahead.delete(i);
-        } else gg = await pageGray(await S.pdf.getPage(i + 1), 1000);
+        } else {
+          const tg = performance.now();
+          gg = await pageGray(await S.pdf.getPage(i + 1), 1000);
+          if (performance.now() - tg > 400) slowPdfjs++;
+        }
         const { gray, w, h } = gg;
         regs = regionsFromAnchors(gray, w, h, anchors[i], { items: (doc.texts && doc.texts[i] && doc.texts[i].items) || null });
       } else regs = [];
-      S.ann[i].regions = regs.map((r) => ({ id: uid(), x: r.x, y: r.y, w: r.w, h: r.h, ...(r.n ? { n: r.n } : {}), ...(r.label ? { label: r.label } : {}), ...(r.sec ? { sec: r.sec } : {}) }));
+      // (12/11) 짐작한 번호(모양으로 채운 것·앞뒤 번호로 미룬 것·그림 모양으로만 찾은 문서)는 '확인 필요'로 — 조용히 틀리지 않게
+      const guessN = new Set(anchors[i].filter((a) => a.filled || a.guessed).map((a) => a.n));
+      S.ann[i].regions = regs.map((r) => ({ id: uid(), x: r.x, y: r.y, w: r.w, h: r.h, ...(r.n ? { n: r.n } : {}), ...(r.label ? { label: r.label } : {}), ...(r.sec ? { sec: r.sec } : {}), ...(shapeDoc || (r.n != null && !r.label && guessN.has(r.n)) ? { unsure: 1 } : {}) }));
+      // (12/11) 문제 찾기가 처음 낸 상자를 쪽에 적어 둠 — 나중에 사람이 고친 것과 견주면 다음 학습 자료가 됨(기기 안 판서 파일에만, 밖으로 안 보냄)
+      S.ann[i].det = { at: Date.now(), k: shapeDoc ? 'g' : scanned ? 's' : 't', r: regs.map((r) => [r.label || r.n || 0, ...[r.x, r.y, r.w, r.h].map((v) => Math.round(v * 1e4) / 1e4)]) };
       total += regs.length;
     }
     try { (window.__diagLog || console.log)(`[찾기] 문제 상자 ${pages.length}쪽 ${((performance.now() - tBox) / 1000).toFixed(1)}초`); } catch {}
@@ -1559,7 +1605,7 @@ async function quickPrint(paper) {
   const printer = await currentPrinter();
   const r = await native.confirm({
     message: `${PAPERS[paper].label} 용지로 ${sheetCount(opts)}장 인쇄할까요?`,
-    detail: `${printSummary(printer)}\n${opts.nUp === 2 ? '한 장에 2쪽 모아찍기' : '한 장에 1쪽'} · ${opts.includeInk ? '필기 포함' : '필기 빼고'}${opts.whiteoutCovers ? ' · 가림막 흰색' : ''}`,
+    detail: `${printSummary(printer)}\n${opts.nUp === 2 ? '한 장에 2쪽 모아찍기' : '한 장에 1쪽'} · ${opts.includeInk ? '필기 포함' : '필기 빼고'}${opts.whiteoutCovers ? ' · 테이프 가린 곳 흰색' : ''}`,
     buttons: ['인쇄', '인쇄 설정…', '취소'],
   });
   if (r === 2) return;
@@ -1749,7 +1795,7 @@ document.addEventListener('keydown', (e) => {
   if ((k === 'j' || k === 'J') && toggleViewMemo()) return;
   // [ ] : 지금 도구 굵기·지우개 크기 (포토샵처럼)
   if (k === '[' || k === ']') { if (bumpSize(S.tool, k === ']' ? 1 : -1)) { e.preventDefault(); sizeToast(S.tool); } return; }
-  const tools = { v: 'select', p: 'pen', h: 'hl', e: 'eraser', s: 'lasso', l: 'laser', k: 'vanish', c: 'cover', r: 'region', y: 'fn', u: 'tape' };
+  const tools = { v: 'select', p: 'pen', h: 'hl', e: 'eraser', s: 'lasso', l: 'laser', k: 'vanish', r: 'region', y: 'fn', u: 'tape' };
   const t = tools[k.toLowerCase()];
   if (t) return setTool(t);
   if (k >= '1' && k <= '8' && (S.tool === 'pen' || S.tool === 'hl' || S.tool === 'fn' || S.tool === 'tape')) { const f = favColors(S.tool === 'fn' ? 'pen' : S.tool); if (f[+k - 1]) return setColor(f[+k - 1]); }

@@ -18,7 +18,7 @@ const NODOC = new Set(['open', 'newnote', 'collect', 'merge', 'recordings', 'set
 const NAMES = {
   side: '쪽 목록', open: '열기', newnote: '새 노트', addpage: '쪽 추가', bookmark: '북마크', pagegrid: '쪽 크게 보기', photo: '사진·스티커', link: '링크 버튼', merge: '창 모으기', collect: '모음함', save: '저장', export: '내보내기', capture: '영역 캡처', undo: '되돌리기', redo: '다시 실행',
   'tool-select': '선택', 'tool-pen': '펜', 'tool-eraser': '지우개', 'tool-lasso': '올가미', 'tool-laser': '레이저', 'tool-vanish': '기화펜', 'tool-cover': '가림막', 'tool-region': '문제 영역',
-  swatches: '색·굵기', noterec: '녹음', 'covers-toggle': '가림막 모두 열기', study: '테이프 복습', labeltape: '그림 이름표 가리기', ocr: '글자 인식 (OCR)', clearpage: '쪽 필기 지우기', jump: '찾기', memo: '문제 메모', detect: '문제 찾기',
+  swatches: '색·굵기', noterec: '녹음', 'covers-toggle': '테이프 모두 떼기', study: '테이프 복습', labeltape: '그림 이름표 가리기', ocr: '글자 인식 (OCR)', clearpage: '쪽 필기 지우기', jump: '찾기', memo: '문제 메모', detect: '문제 찾기',
   'print-a4': 'A4 인쇄', 'print-b4': 'B4 인쇄', print: '인쇄', recordings: '수업 녹화', settings: '설정', present: '발표 화면', classmode: '수업 모드',
   title: '문서 제목', tabs: '문서 탭', more: '더 보기 (간소화)', spacer: '빈칸', spacer2: '빈칸 2', sep1: '구분선', sep2: '구분선 2', sep3: '구분선 3', sep4: '구분선 4', sep5: '구분선 5',
 };
@@ -29,7 +29,7 @@ const DIRS = [['h', '가로'], ['v', '세로']];
 const ROWS = [[1, '1줄'], [2, '2줄'], [3, '3줄']];
 const GAPS = [['auto', '자동 (남는 자리 나눔)'], ['12', '좁게'], ['24', '보통'], ['48', '넓게']];
 const SPANS = [['', '1칸'], ['w', '가로 2칸'], ['h', '세로 2칸'], ['q', '2×2']];
-const TOOLS = ['tool-select', 'tool-pen', 'tool-eraser', 'tool-lasso', 'tool-laser', 'tool-vanish', 'tool-cover', 'tool-region'];
+const TOOLS = ['tool-select', 'tool-pen', 'tool-eraser', 'tool-lasso', 'tool-laser', 'tool-vanish', 'tool-region']; // (12/14) 가림막 그리기 도구는 뺌 — 테이프와 헷갈려서. 예전에 그린 가림막은 그대로 보이고 열림
 // 기본 위 막대 (2026-11 정리): 열기 · 새 노트 · 모음함 │ 탭(남는 자리 전부) │ 찾기 칸 · 인쇄 · ⋯ · 설정 · [수업 모드]
 // 저장·창 모으기·문제 메모·발표 화면은 필요할 때만 보이는 단추라 자리만 둠. 이미 꾸며 저장한 배치(localStorage 'lego')는 그대로
 export const BAR_A = ['side', 'open', 'newnote', 'collect', 'merge', 'save', 'sep3', 'title', 'tabs', 'spacer', 'sep5', 'jump', 'memo', ...BASIC, 'print', 'more', 'settings', 'present']; // 수업 모드 단추는 기본으로 안 꺼냄 (12/01 사용자) — 도구 목록(더 보기·꾸미기)에서 꺼내야 보임. F5·메뉴로는 그대로 들어감
@@ -44,7 +44,7 @@ export const PILL_A = ['undo', 'redo', 'addpage', 'photo', 'link', 'sep1', ...TO
 export const PRESETS = {
   A: { label: 'A 칠판 — 위에 떠 있게', dir: 'h', simple: false, keep: SIMPLE_KEEP, pos: 'float', scale: 1, align: 'center', fx: 0.5, fy: 0, zones: { bar: BAR_A, pill: PILL_A, tray: ['spacer2', 'sep4', ...MORE_A, ...TRAY_A] }, size: {} },
   B: { label: 'B 종이 — 왼쪽 세로', dir: 'v', simple: false, keep: SIMPLE_KEEP, pos: 'left', scale: 1.1, align: 'start', fx: 0.5, fy: 0, zones: { bar: BAR_A, pill: [...TOOLS, 'sep2', 'swatches', 'spacer2', 'undo', 'redo', 'photo'], tray: ['sep1', 'sep4', ...MORE_A, ...TRAY_A] }, size: {} },
-  C: { label: 'C 교단 — 아래 큰 막대', dir: 'h', simple: false, keep: SIMPLE_KEEP, pos: 'bottom', scale: 1.25, align: 'center', fx: 0.5, fy: 0, zones: { bar: BAR_A, pill: ['undo', 'redo', 'sep1', 'tool-pen', 'tool-eraser', 'tool-lasso', 'sep2', 'tool-laser', 'tool-vanish', 'tool-cover', 'tool-region', 'tool-select', 'sep4', 'swatches', 'spacer2', 'noterec', 'photo'], tray: [...MORE_A.filter((x) => x !== 'noterec'), ...TRAY_A] }, size: { 'tool-pen': 1.3 } },
+  C: { label: 'C 교단 — 아래 큰 막대', dir: 'h', simple: false, keep: SIMPLE_KEEP, pos: 'bottom', scale: 1.25, align: 'center', fx: 0.5, fy: 0, zones: { bar: BAR_A, pill: ['undo', 'redo', 'sep1', 'tool-pen', 'tool-eraser', 'tool-lasso', 'sep2', 'tool-laser', 'tool-vanish', 'tool-region', 'tool-select', 'sep4', 'swatches', 'spacer2', 'noterec', 'photo'], tray: [...MORE_A.filter((x) => x !== 'noterec'), ...TRAY_A] }, size: { 'tool-pen': 1.3 } },
 };
 // 간단 (11/15): 처음엔 단추 몇 개만 — 펜·지우개·색 │ 되돌리기 · 더 보기. 나머지는 '더 보기' 안에 이름과 함께 (거기서 끌어 꺼냄)
 // (11/15 밤: 쪽 추가·내보내기는 위 막대에 기본으로)
@@ -286,7 +286,7 @@ function place() {
 // '더 보기' 판 (11/15): 지금 막대에 없는 단추를 이름과 함께 종류별로. 터치 = 실행, 끌기 = 막대에 고정, 막대 단추를 이 판으로 끌면 뺌
 const CATS = [
   ['필기', ['tool-select', 'tool-pen', 'tool-eraser', 'tool-lasso', 'tool-laser', 'tool-vanish', 'undo', 'redo', 'photo', 'link', 'clearpage']],
-  ['문제 · 복습', ['detect', 'tool-region', 'tool-cover', 'covers-toggle', 'labeltape', 'study', 'memo']],
+  ['문제 · 복습', ['detect', 'tool-region', 'covers-toggle', 'labeltape', 'study', 'memo']],
   ['문서', ['open', 'newnote', 'addpage', 'bookmark', 'pagegrid', 'collect', 'merge', 'save', 'export', 'capture', 'print', 'print-a4', 'print-b4', 'ocr', 'side']],
 ];
 const kitNow = () => { const cur = (C.zones.pill || []).filter((id) => BLK[id]).join(','); const k = KITS.find(([, , l]) => l.filter((id) => BLK[id]).join(',') === cur); return k && !C.simple ? k[0] : null; };

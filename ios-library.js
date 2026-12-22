@@ -566,16 +566,16 @@
   };
   // 11/25 새 안내(8쪽, 그림·낱말 풀이): 예전 안내(1쪽)를 받은 사람은 그 파일을 한 번만 새것으로 바꿔 줌.
   // 손대지 않은 예전 파일만(크기가 예전 그대로 · 필기 파일 없음) — 필기했거나 이름·자리를 바꾼 건 그대로 둠
-  const OLD_GUIDE = { ko: 240462, en: 89516 };
+  const OLD_GUIDE = { ko: [240462, 1324771], en: [89516, 919181] }; // 11/16 판 · 11/25 판 (12/14: 가림막 도구가 빠지고 막대가 바뀌어 새로 만듦)
   async function refreshGuide() {
-    if (ls.get('guideV', 0) >= 2) return;
-    ls.set('guideV', 2);
+    if (ls.get('guideV', 0) >= 3) return;
+    ls.set('guideV', 3);
     for (const lang of ['ko', 'en']) {
       const S = SAMPLES[lang];
       const name = S.files.find((f) => f[0] === 'guide.pdf')[1];
       const path = `${C.docs()}/${S.dir}/${name}`;
       const st = await P.stat({ path }).catch(() => null);
-      if (!st || !st.exists || st.size !== OLD_GUIDE[lang]) continue;
+      if (!st || !st.exists || !OLD_GUIDE[lang].includes(st.size)) continue;
       // 열어 보기만 했으면(보던 쪽만 저장) 필기 파일이 있어도 바꿈 — 쓴 것·가린 것이 하나라도 있으면 그대로 둠
       if ((await P.stat({ path: C.annPath(path) }).catch(() => ({}))).exists) {
         const a = await C.readJson(C.annPath(path)).catch(() => 'err');
@@ -873,7 +873,7 @@
     b.appendChild(c);
   }
   // ----- 계절 컬렉션 배너 (12/07 밤): 계절 테마(theme.js)일 때 맨 위 폴더에만 — 삽화(season/<테마>.svg) + 한마디 + 문서 수. 모양은 ios.css .lib-season
-  const SEASON_SAY = { spring: '꽃잎이 날리는 오후예요', summer: '파도 소리가 들리는 한낮', autumn: '은행잎이 다 지기 전에', winter: '밖에 첫눈이 와요', rain: '빗소리 듣기 좋은 날이에요', dawn: '조금만 더 하면 해가 떠요', fire: '오늘 밤은 조금 들떠도 돼요', inku: '오늘도 같이 필기해요', deco: '오늘의 문장을 우아하게', marble: '고요하게, 깊이 있게', midnight: '별을 잇듯 차근차근', library: '한 권씩, 한 장씩', cafe: '커피 한 잔 하고 시작해요', space: '오늘의 목표는 저 별까지' };
+  const SEASON_SAY = { spring: '꽃잎이 날리는 오후예요', summer: '파도 소리가 들리는 한낮', autumn: '은행잎이 다 지기 전에', winter: '밖에 첫눈이 와요', rain: '빗소리 듣기 좋은 날이에요', dawn: '조금만 더 하면 해가 떠요', fire: '오늘 밤은 조금 들떠도 돼요', inku: '오늘도 같이 필기해요', deco: '오늘의 문장을 우아하게', marble: '고요하게, 깊이 있게', midnight: '별을 잇듯 차근차근', library: '한 권씩, 한 장씩', cafe: '커피 한 잔 하고 시작해요', space: '오늘의 목표는 저 별까지', jeju: '바람 쐬고, 한 문제 더', deepsea: '깊이 빠져드는 시간', hanok: '처마 밑에서, 차분하게', camp: '불멍하듯 천천히, 하나씩', vinyl: '한 곡 끝날 때마다 한 문제', pixel: '레벨 업까지 조금만 더!', neon: '불 켜진 도시처럼, 오늘도', nordic: '차분하게 정리하는 하루' };
   // (12/08 보관함 버벅임) 움직이는 배너(SVG 그림 속 움직임)는 아이패드가 장면마다 배너 전체를 웹(메인 스레드)에서 다시 그림.
   // 손가락을 대거나 스크롤하는 동안, 배너가 화면 밖으로 나갔을 때는 멈춘 그림으로 바꿔 두고, 1초 쉬면 다시 움직임
   // (12/09 '모든 노트' 맨 위에서만 버벅임) 움직이는 배너가 SVG 그림 속 움직임(SMIL)이라 아이패드가 장면마다 배너 전체를 메인 스레드에서 다시 그렸음 →
@@ -915,6 +915,7 @@
     };
     FG.raf = requestAnimationFrame(tick);
   }
+  const ART_RO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver((es) => { for (const e of es) { if (!e.target.isConnected) { ART_RO.unobserve(e.target); continue; } if (e.target.__fitArt) e.target.__fitArt(); } }) : null;
   function seasonBanner(b) {
     const sk = document.documentElement.dataset.skin;
     if (!SEASON_SAY[sk]) return;
@@ -939,6 +940,11 @@
     // 작은 움직임: 배너 위로 꽃잎·낙엽·눈·비·별이 몇 개 지나감 (ios.css .ss-p — 두어 번 돌고 멈춤)
     const fx = el('div', 'lib-season-fx'); for (let i = 1; i <= 7; i++) fx.appendChild(el('i', 'ss-p ss-p' + i)); box.appendChild(fx);
     b.appendChild(box);
+    // (12/12 '놀이 위치가 안 맞는 경우가 많음') 그림 자리를 object-fit·object-position 에 맡기지 않고 직접 정함 — 아이패드(WebKit)의 영상은
+    // 첫 장면(포스터)·멈춘 장면에서 object-position 을 따르지 않을 수 있어 놀이 계산(오른쪽 맞춤으로 꽉 채움)과 그림이 어긋났음.
+    // 요소를 그림 비율(1128×220) 그대로 놓으면 어떤 방식으로 그려도 같은 자리
+    box.__fitArt = () => { const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return; const k = Math.max(W / 1128, H / 220); Object.assign(img.style, { left: (W - 1128 * k).toFixed(2) + 'px', top: ((H - 220 * k) / 2).toFixed(2) + 'px', width: (1128 * k).toFixed(2) + 'px', height: (220 * k).toFixed(2) + 'px', right: 'auto', bottom: 'auto', objectFit: 'fill' }); };
+    box.__fitArt(); if (ART_RO) ART_RO.observe(box);
     const fxApi = bannerPlay(box, img, tx, sk);
     if (liveInku) { try { box.__inku = window.__inkuLive(box, { burst: fxApi && fxApi.burst }); } catch (err) { diag('[잉쿠] 못 띄움: ' + (err && err.message || err)); } }
   }
@@ -957,6 +963,10 @@
     deco: { n: 10, cls: 'star', life: [900, 1500], spread: 70, fall: 10, spin: 90 }, marble: { n: 8, cls: 'spark', life: [800, 1200], spread: 50, fall: 20, spin: 0 },
     midnight: { n: 10, cls: 'star', life: [900, 1500], spread: 80, fall: 10, spin: 90 }, library: { n: 8, cls: 'spark', life: [900, 1400], spread: 50, fall: -40, spin: 0 },
     cafe: { n: 7, cls: 'bubble', life: [1100, 1700], spread: 40, fall: -90, spin: 0, ring: 1 }, space: { n: 10, cls: 'star', life: [900, 1500], spread: 80, fall: 10, spin: 90 },
+    jeju: { n: 8, cls: 'leaf', life: [1300, 2000], spread: 60, fall: 110, spin: 360 }, deepsea: { n: 8, cls: 'bubble', life: [1300, 2000], spread: 40, fall: -110, spin: 0, ring: 1 },
+    hanok: { n: 6, cls: 'drop', life: [700, 1000], spread: 26, fall: -30, spin: 0, ring: 2 }, camp: { n: 14, cls: 'spark', life: [900, 1400], spread: 70, fall: -60, spin: 0 },
+    vinyl: { n: 8, cls: 'star', life: [900, 1400], spread: 60, fall: -30, spin: 90 }, pixel: { n: 10, cls: 'star', life: [700, 1100], spread: 70, fall: 30, spin: 0 },
+    neon: { n: 14, cls: 'spark', life: [800, 1200], spread: 80, fall: 20, spin: 0 }, nordic: { n: 6, cls: 'petal', life: [1500, 2300], spread: 50, fall: 90, spin: 200 },
   };
   function bannerPlay(box, media, tx, sk) {
     const cfg = SS_FX[sk]; if (!cfg || !box.animate) return;
@@ -993,7 +1003,7 @@
     const burst = (x, y) => { ring(x, y); for (let k = 0; k < cfg.n; k++) piece(x, y, k, true); };
     const bounce = () => { try { tx.animate([{ transform: 'none' }, { transform: 'translateY(-4px) scale(1.03)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,1.6,.5,1)' }); } catch {} };
     let drag = null;
-    const at = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
+    const at = (e) => { const r = box.getBoundingClientRect(), sx = r.width ? box.clientWidth / r.width : 1, sy = r.height ? box.clientHeight / r.height : 1; return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy, w: box.clientWidth, h: box.clientHeight }; }; // (12/12) 화면 px → 배너 안 px (들어오는 움직임처럼 부모가 커지는 중이어도 같은 자리)
     const tilt = (dx, dy) => { media.style.transform = `translate(${(dx * 0.06).toFixed(1)}px, ${(dy * 0.05).toFixed(1)}px) scale(1.04)`; };
     box.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || e.target.closest('button, a, input')) return;
@@ -1016,6 +1026,7 @@
       if (e && e.type === 'pointerup' && drag.moved) { const p = at(e); burst(p.x, p.y); }
       drag = null; media.style.transition = 'transform .6s cubic-bezier(.3,1.5,.5,1)'; media.style.transform = '';
     };
+    box.addEventListener('touchmove', (e) => { if (scene && scene.locked && scene.locked()) e.preventDefault(); }, { passive: false }); // (12/12 2차) 집기·그리기·미니게임 중엔 스크롤 막음
     box.addEventListener('pointerup', up, { passive: true }); box.addEventListener('pointercancel', up, { passive: true }); box.addEventListener('lostpointercapture', up, { passive: true });
     return { burst };
   }
@@ -1066,7 +1077,7 @@
   async function inkuHello() {
     if (ls.get('inkuHello', false)) return;
     ls.set('inkuHello', true);
-    await inkuDialog({ pose: 'hello', title: '안녕하세요, 잉쿠예요', detail: '먹물 문어 잉쿠가 수업 준비를 도와 드릴게요.\nPDF를 가져오면 문제 번호부터 찾아 둘게요.', buttons: ['시작하기'] });
+    await inkuDialog({ pose: 'hello', title: '안녕하세요, 잉쿠예요', detail: '먹물 문어 잉쿠가 공부를 도와 드릴게요.\nPDF를 가져와 필기하고, 외울 곳은 테이프로 가려 복습해 보세요.', buttons: ['시작하기'] });
   }
   // ----- 굿노트식 -----
   function gnView(b) {
@@ -1351,7 +1362,7 @@
       { label: '필기 포함해서 공유', run: () => shareDoc(f, 'ink') },
       { label: '원본 그대로 공유', run: () => shareDoc(f, 'orig') },
       { label: '잉크오버 파일로 공유 (필기 고칠 수 있게)', run: () => sharePack(f) },
-      { label: '열어서 고르기… (쪽·가림막)', run: async () => {
+      { label: '열어서 고르기… (쪽)', run: async () => {
         await openDoc(f);
         for (let i = 0; i < 60 && !(window.__app && window.__app.S && window.__app.S.path === f.path && window.__app.S.pdf); i++) await new Promise((r) => setTimeout(r, 100));
         if (window.__app && window.__app.actions && window.__app.actions.export) window.__app.actions.export();

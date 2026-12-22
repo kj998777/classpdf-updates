@@ -48,7 +48,9 @@ export function askClear(scope = 'page') {
   const seg = el('div', 'clr-seg seg');
   for (const [v, l] of scopes) { const b = el('button', '', l); b.type = 'button'; b.dataset.v = v; b.onclick = () => { scope = v; paint(); }; seg.appendChild(b); }
   const ks = el('div', 'clr-kinds');
+  const hasCovers = S.ann.some((a) => a && a.covers && a.covers.length); // 가림막은 예전 문서에 남아 있을 때만 보임 (12/14 그리기 도구를 뺌)
   for (const [k, l] of KINDS) {
+    if (k === 'covers' && !hasCovers) continue;
     const lab = el('label', 'clr-k'); const c = el('input'); c.type = 'checkbox'; c.checked = !!kinds[k]; c.dataset.k = k;
     c.onchange = () => { kinds[k] = c.checked; paint(); };
     lab.append(c, el('span', '', l)); ks.appendChild(lab);

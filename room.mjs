@@ -1,40 +1,23 @@
 // 실시간 방 (시험판 2, 12/08): 선생님이 방을 열면 학생이 방 번호로 들어와 1대1 화상 + 같은 문서에 같이 필기
-// - 방 연결(누가 들어왔나·연결 정보 주고받기): Supabase Realtime 방송 채널 (서버엔 아무것도 저장 안 함)
+// - 방 연결(누가 들어왔나·연결 정보 주고받기): Cloudflare 방 서버 (12/22, server/room · roomnet.mjs). 학생은 선생님이 [들이기]를 눌러야 들어옴
 // - 영상·소리·파일·필기: 두 기기가 직접 연결(WebRTC). 파일과 필기는 데이터 채널로
 // - 문서: 선생님이 열어 둔 PDF 를 학생에게 알림 → 학생이 [받기] 하면 파일을 보내 '받은 수업 자료' 폴더에 저장하고 엶 (같은 파일이 이미 열려 있으면 바로)
 // - 필기: 쪽 단위로 주고받아 합침 (기기 간 동기화가 쓰는 lib/sync-merge.js 의 세 갈래 합치기 — 서로 쓴 획은 둘 다 남고, 지운 획은 지워짐)
 // - 쪽 따라가기: 선생님이 넘기면 학생 화면도 그 쪽으로 (학생이 끌 수 있음)
-// - 중계 서버(TURN, 12/10): 직접 연결이 막힌 와이파이(약 5건 중 1건)는 Cloudflare 중계로. 접속 정보는 Supabase 서버 함수 'turn' 이 발급
+// - 중계 서버(TURN, 12/10): 직접 연결이 막힌 와이파이(약 5건 중 1건)는 Cloudflare 중계로. 접속 정보는 방 서버가 선생님이 학생을 들인 뒤에만 줌
 // - 녹화(12/10, roomrec.mjs): 선생님만. 켜면 학생 화면에도 '녹화 중' 표시
 // - 학생 웹 참여(12/10): 앱이 없는 폰·컴퓨터 브라우저에서 링크로 들어옴 (web-join.mjs)
 import { toast, S, on, annChanged } from './core.mjs';
 import { normalizeAnn } from './lib/geometry.mjs';
 import { strokeOps, drawOps } from './lib/inkops.mjs';
 import { isClassMode, classInfo, classGotoSlide, exitClassMode, classRebuild, classLivePaint } from './classmode.mjs';
+import { connect, newCode } from './roomnet.mjs';
 import { startRoomRec, stopRoomRec, roomRecRemote, recOn, recSecs } from './roomrec.mjs';
 
-const SB_URL = 'https://rxwpwvrmjenicjicgzqz.supabase.co';
-const SB_KEY = 'sb_publishable_BvPb3LIsbu4GX-Mp56fWMQ_qEHtgTqs'; // 공개용 키 (앱에 넣어도 되는 것)
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-// 중계 서버(TURN) 접속 정보: 서버 함수가 Cloudflare 에서 4시간짜리를 받아 줌 → 1시간 동안 기기에 두고 다시 씀(남은 시간 3시간 이상 보장)
-const ICE_FN = SB_URL + '/functions/v1/turn';
-async function getIce() {
-  try { const c = JSON.parse(localStorage.getItem('roomIce') || 'null'); if (c && c.exp > Date.now() && Array.isArray(c.list) && c.list.length) return c.list; } catch {}
-  try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 3500);
-    const r = await fetch(ICE_FN, { headers: { apikey: SB_KEY }, signal: ctl.signal }); clearTimeout(t);
-    const j = await r.json();
-    if (j && Array.isArray(j.iceServers) && j.iceServers.length) {
-      if (j.turn) { try { localStorage.setItem('roomIce', JSON.stringify({ exp: Date.now() + 3600e3, list: j.iceServers })); } catch {} }
-      return j.iceServers;
-    }
-  } catch {}
-  return ICE; // 서버에 못 닿으면 직접 연결만
-}
 const hasTurn = (list) => (list || []).some((x) => [].concat(x.urls || []).some((u) => /^turns?:/.test(u)));
 const FRAG = 48000, CHUNK0 = 60000; // 글 메시지 조각 크기 · 파일 조각 크기 (아이패드 Safari 는 한 번에 64KB·쌓아 둘 수 있는 양에 한도가 있어 넘으면 'Trying to send too much data')
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
-const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
 // 학생 웹 참여 주소 (12/10): 앱이 없는 학생은 이 링크·QR 로 브라우저에서 들어옴 (webjoin.js)
 export const JOIN_URL = 'https://kj998777.github.io/classpdf-updates/';
 export const joinLink = (code) => JOIN_URL + '?c=' + code;
@@ -134,16 +117,9 @@ export function usage(days = 30) {
   return u;
 }
 
-async function channel(code) {
-  const { RealtimeClient } = await import('./lib/realtime.mjs');
-  // (12/11) 폰을 잠갔다 켜면 방 서버 연결이 끊겨 있음 — 기본 다시 붙기 간격(1·2·5·10초)이 길어 다시 잇기까지 11초 넘게 걸렸음 → 0.5·1·2·3초
-  const client = new RealtimeClient(SB_URL.replace(/^http/, 'ws') + '/realtime/v1', { params: { apikey: SB_KEY }, reconnectAfterMs: (t) => [500, 1000, 2000][t - 1] || 3000 });
-  const ch = client.channel('room:' + code, { config: { broadcast: { self: false, ack: false } } });
-  return { client, ch };
-}
 // (12/11) 학생 인사에 '지금 잇는 중인 연결이 없음'(fresh)을 붙임 — 선생님이 앞서 보낸 제안을 학생이 못 받은 게 확실하면(폰을 잠갔다 켬) 8초 기다리지 않고 새로 제안
 const helloInfo = () => ({ fresh: !R || !R.pc || !['new', 'connecting', 'connected'].includes(R.pc.connectionState) });
-const send = (event, payload) => { try { R && R.ch && R.ch.send({ type: 'broadcast', event, payload: { ...payload, from: R.me } }); } catch {} };
+const send = (e, { to, ...p } = {}) => { if (R && R.net) R.net.send({ t: 'sig', e, to: to || (R.role === 'teacher' ? R.peer : undefined), p }); }; // 보낸 사람 표시는 서버가 붙임
 function setState(t) { if (R && R.ui) { R.ui.state.textContent = t; R.ui.root.dataset.state = t; } }
 
 // ---------- 연결 ----------
@@ -180,7 +156,9 @@ function wireData(dc) {
     if (!R) return;
     if (typeof e.data !== 'string') { onChunk(e.data); return; }
     let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (!m || typeof m !== 'object') return;
     if (m.t === 'frag') { // 긴 메시지 조각 모으기
+      if (!isS(m.id, 20) || !Number.isInteger(m.n) || m.n < 1 || m.n > 1200 || !isI(m.k, m.n) || !isS(m.d, FRAG) || (R.frags.size > 40 && !R.frags.has(m.id))) return; // (12/22) 한 메시지 최대 약 55MB·동시에 40개
       const a = R.frags.get(m.id) || []; a[m.k] = m.d; R.frags.set(m.id, a);
       if (a.filter((x) => x != null).length === m.n) { R.frags.delete(m.id); try { onMsg(JSON.parse(a.join(''))); } catch {} }
       return;
@@ -203,8 +181,8 @@ async function onSignal(event, p) {
   if (!R || !p || p.from === R.me) return;
   try {
     if (event === 'hello' && R.role === 'teacher') {
-      // (12/11) 같은 학생이 다시 들어온 것(새로 고침·앱을 껐다 켬 — 이쪽은 아직 '연결됨'으로 알고 있음)이면 새로 이음, 다른 학생이면 '방이 찼어요'
-      if (R.pc && R.pc.connectionState === 'connected') { if (p.from !== R.peer) { send('full', { to: p.from }); return; } }
+      // (12/11) 같은 학생이 다시 들어온 것(새로 고침·앱을 껐다 켬)이나 새로 들인 학생 — 이쪽은 아직 '연결됨'으로 알고 있어도 새로 이음 (들이지 않은 학생의 말은 서버가 막음)
+      if (R.pc && R.pc.connectionState === 'connected') { /* 아래에서 새로 이음 */ }
       else if (R.pc && R.downAt && Date.now() - R.downAt < 3000 && p.from === R.peer && R.pc.connectionState === 'disconnected') return; // 잠깐 끊김 — 저절로 돌아오는지 조금 기다림
       else if (R.pc && p.from === R.peer && !p.fresh && ['new', 'connecting'].includes(R.pc.connectionState) && Date.now() - (R.offerAt || 0) < 20000) return; // (12/11) 답은 왔고 아직 잇는 중(중계 서버를 거치면 몇 초) — 다시 제안하면 처음부터 다시라 기다림
       else if (R.pc && R.pc.signalingState === 'have-local-offer' && Date.now() - (R.offerAt || 0) < 8000 && !(p.fresh && p.from === R.peer)) return; // 방금 보낸 제안의 답을 기다리는 중 (8초 넘게 답이 없으면 다시 · 그 학생이 '잇는 중인 연결 없음'이면 바로 다시)
@@ -217,7 +195,6 @@ async function onSignal(event, p) {
       R.offerAt = Date.now();
       send('offer', { sdp: pc.localDescription, to: p.from });
     } else if (event === 'offer' && R.role === 'student') {
-      if (p.to && p.to !== R.me) return; // 다른 학생에게 간 제안
       if (R.pc) { try { R.pc.close(); } catch {} }
       R.downAt = 0; R.peer = p.from; R.pcAt = Date.now(); // 선생님
       const pc = makePeer();
@@ -233,19 +210,87 @@ async function onSignal(event, p) {
     } else if (event === 'ice') {
       if (R.peer && p.from !== R.peer) return; // (12/11) 지금 잇는 상대 것만 (방이 찬 뒤 들어온 다른 학생 것 등)
       if (R.pc && R.pc.remoteDescription) await R.pc.addIceCandidate(p.c).catch(() => {}); else R.pend.push(p.c);
-    } else if (event === 'full' && R.role === 'student') {
-      if (p.to && p.to !== R.me) return; // (12/11) 다른 학생에게 간 것 — 이미 연결된 학생 화면에 '방이 찼어요'가 뜨던 것
-      // 예전 선생님 앱('to' 없이 모두에게 보냄): 이미 이어져 있으면 내게 온 게 아님 (예전 앱 선생님 + 새 웹 학생이 섞인 수업)
-      if (!p.to && R.pc && R.pc.connectionState === 'connected') return;
-      setState('방에 이미 다른 학생이 있어요');
     } else if (event === 'knock' && R.role === 'student') {
       if (!(R.pc && R.pc.connectionState === 'connected')) send('hello', helloInfo());
     } else if (event === 'bye') {
-      if (R.peer && p.from !== R.peer) return; // (12/11) 방이 차서 못 들어온 다른 학생이 나간 것 — 지금 수업과 상관없음
-      setState(R.role === 'teacher' ? '학생이 나갔어요 — 다시 들어오면 이어져요' : '선생님이 방을 닫았어요');
-      R.ui.root.classList.remove('has-remote'); R.ui.remote.srcObject = null; R.ready = false;
+      if (R.peer && p.from !== R.peer) return;
+      hangUp(R.role === 'teacher' ? '학생이 나갔어요 — 다시 들어오면 이어져요' : '선생님이 방을 닫았어요 — 다시 열면 이어져요');
     }
   } catch (err) { setState('연결 오류: ' + (err && err.message || err)); }
+}
+
+/** 상대가 나감: 영상·연결을 정리하고 방은 그대로 */
+function hangUp(t) {
+  if (!R) return;
+  setState(t); markOn(false);
+  if (R.pc) { const pc = R.pc; R.acc.s += R.cur.s; R.acc.r += R.cur.r; R.cur = { s: 0, r: 0 }; R.lost0 = R.got0 = 0; R.pc = null; try { pc.close(); } catch {} }
+  R.dc = null; R.peer = R.role === 'student' ? R.peer : ''; R.pend = []; R.downAt = 0;
+  R.ui.root.classList.remove('has-remote'); R.ui.remote.srcObject = null; R.ready = false;
+  paintMeter();
+}
+
+// ---------- 들이기 (12/22): 학생이 문 앞에 오면 선생님에게 묻고, 누르기 전엔 영상·소리·문서가 하나도 안 감 ----------
+function onNet(m) {
+  if (!R) return;
+  const on = R.pc && R.pc.connectionState === 'connected';
+  if (m.t === 'net') {
+    if (m.final) { netEnd(m.code); return; }
+    if (R.role === 'student') { R.isIn = false; clearInterval(R.helloT); }
+    if (!m.up && !on && m.code !== 4004) setState(m.code === 4008 ? '기다리는 학생이 많아요 — 잠시 뒤 다시 들어가요' : '방 서버에 다시 붙는 중 — 인터넷을 확인해 주세요');
+    if (R.role === 'teacher') { R.asks.clear(); paintAsk(); }
+    return;
+  }
+  if (m.t === 'sig') { onSignal(m.e, { ...(m.p && typeof m.p === 'object' ? m.p : {}), from: m.from }); return; }
+  if (m.ice) R.ice = m.ice;
+  if (R.role === 'teacher') {
+    if (m.t === 'opened') { if (!on) setState('학생을 기다리는 중'); }
+    else if (m.t === 'ask') { R.asks.set(m.id, { name: String(m.name || ''), busy: !!m.busy }); paintAsk(true); }
+    else if (m.t === 'gone') { R.asks.delete(m.id); paintAsk(); }
+    else if (m.t === 'accepted') { R.asks.delete(m.id); paintAsk(); if (R.pc) hangUp(''); R.peer = m.id; setState('학생을 들였어요 — 연결 중'); }
+    return;
+  }
+  if (m.t === 'wait') { if (!on) setState(R.isIn ? '선생님을 기다리는 중' : '선생님이 들여 주기를 기다리는 중'); }
+  else if (m.t === 'closed') hangUp('선생님이 방을 닫았어요 — 다시 열면 이어져요');
+  else if (m.t === 'in') {
+    R.isIn = true; R.me = m.id;
+    if (!on) { setState('들어왔어요 — 연결 중'); send('hello', helloInfo()); }
+    clearInterval(R.helloT);
+    // 끊겼으면 다시 인사 → 선생님이 새로 이음. 잠깐 끊김(3초 안)은 저절로 돌아오게 기다림
+    //  (12/11) 제안을 받아 잇는 중(new·connecting)이면 20초까지는 기다림(그 전에 'failed' 가 되면 바로) — 중계 서버를 거치는 연결이 몇 초 걸리는데 그 사이 인사하면 선생님이 처음부터 다시 이었음
+    R.helloT = setInterval(() => {
+      if (!R || !R.isIn) return;
+      const st = R.pc ? R.pc.connectionState : '';
+      const go = !R.pc || st === 'failed' || st === 'closed' || (st === 'disconnected' && (!R.downAt || Date.now() - R.downAt >= 3000)) || ((st === 'new' || st === 'connecting') && Date.now() - (R.pcAt || 0) >= 20000);
+      if (go) send('hello', helloInfo());
+    }, 2500);
+  }
+}
+/** 다시 붙지 않는 끝 */
+function netEnd(code) {
+  const T = R.role === 'teacher';
+  if (T && code === 4001) { // 이 번호를 다른 기기가 쓰고 있음 → 새 번호로 다시 엶
+    const c = newCode(); try { localStorage.setItem('roomCode', c); } catch {}
+    leave(); toast('다른 기기에서 쓰는 방 번호라 새 번호로 열었어요', false, 4000); start('teacher', c); return;
+  }
+  clearInterval(R.helloT); R.isIn = false;
+  if (code === 4003) { hangUp('선생님이 들여 주지 않았어요'); setNote('방 번호가 맞는지 선생님께 확인하고, 1분 뒤에 다시 들어가 주세요'); }
+  else if (code === 4006) hangUp('선생님이 다른 학생과 수업을 시작했어요');
+  else if (code === 4005) { hangUp(T ? '다른 창에서 이 방을 열었어요' : '다른 창에서 이 방에 들어갔어요'); }
+}
+function paintAsk(fresh) {
+  if (!R || !R.ui.ask) return;
+  const box = R.ui.ask; box.replaceChildren(); box.hidden = !R.asks.size;
+  for (const [id, a] of R.asks) {
+    const c = el('div', 'room-ask-i'); const who = el('b', '', a.name || (window.__i18n && window.__i18n.isEn ? 'No name' : '이름 없음')); who.dataset.noi18n = ''; // 학생이 쓴 글자 그대로 (textContent — 꼴이 있는 글로 안 읽힘)
+    const no = el('button', 'btn sm', '거절'), yes = el('button', 'btn sm filled pri', a.busy ? '바꿔 들이기' : '들이기');
+    no.type = yes.type = 'button'; no.dataset.act = 'room-no'; yes.dataset.act = 'room-yes';
+    no.onclick = () => { if (R) { R.net.send({ t: 'reject', id }); R.asks.delete(id); paintAsk(); } };
+    yes.onclick = () => { if (R) { yes.disabled = no.disabled = true; R.net.send({ t: 'accept', id }); } };
+    const b = el('div', 'room-ask-b'); b.append(no, yes);
+    c.append(who, el('span', '', a.busy ? '들어오려고 해요 — 들이면 지금 학생은 나가요' : '들어오려고 해요'), b); box.appendChild(c);
+  }
+  if (fresh && R.ui.root.classList.contains('folded')) R.ui.fold.click(); // 접어 뒀으면 펴서 보이게
+  window.dispatchEvent(new Event('lego-layout'));
 }
 
 // ---------- 문서 맞추기 ----------
@@ -302,13 +347,16 @@ async function sendFile() {
 }
 function onChunk(buf) {
   if (!R || !R.rx) return;
-  const u = new Uint8Array(buf); R.rx.parts.push(u); R.rx.got += u.length;
+  const u = new Uint8Array(buf);
+  if (R.rx.got + u.length > R.rx.size) { R.rx = null; setNote('받은 파일이 알려 준 크기와 달라서 버렸어요'); return; }
+  R.rx.parts.push(u); R.rx.got += u.length;
   const pct = Math.round((R.rx.got / Math.max(1, R.rx.size)) * 100);
   if (pct !== R.rx.pct) { R.rx.pct = pct; setNote(`'${R.rx.name}' 받는 중… ${pct}%`); }
 }
 async function saveReceived() {
   const rx = R.rx; R.rx = null;
   if (!rx) return;
+  { const h = rx.parts[0]; if (rx.got !== rx.size || !h || !String.fromCharCode(...h.subarray(0, 1024)).includes('%PDF')) { setNote('받은 파일이 PDF가 아니거나 덜 왔어요 — 선생님께 다시 보내 달라고 해 주세요'); return; } }
   R.rxInfo = `${mb(rx.got)} · 받는 데 ${((performance.now() - rx.t0) / 1000).toFixed(1)}초`;
   const bytes = new Uint8Array(rx.got); let o = 0;
   for (const p of rx.parts) { bytes.set(p, o); o += p.length; }
@@ -352,8 +400,23 @@ function checkReady() {
   snapAll(); queueAll(); // 내 쪽에 이미 있던 필기도 보냄
 }
 
+// (12/22) 상대 기기가 보낸 값은 믿지 않음: 꼴이 다르거나 터무니없이 크면 버림 — 고친 앱·이상한 기기가 붙어도 이쪽 앱이 멈추거나 문서가 망가지지 않게
+const MAXF = 600 << 20;
+const isN = (v, a, b) => typeof v === 'number' && v >= a && v <= b, isI = (v, b = 1e5) => Number.isInteger(v) && v >= 0 && v < b, isS = (v, n) => typeof v === 'string' && v.length <= n;
+const isPts = (a, n) => Array.isArray(a) && a.length <= n && a.every((p) => Array.isArray(p) ? p.length <= 8 && p.every((x) => x === null || (typeof x === 'number' && isFinite(x))) : !!p && typeof p === 'object');
+const isStroke = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && (x.pts === undefined || isPts(x.pts, 60000));
+const CHK = {
+  doc: (m) => isS(m.name, 300) && isI(m.pages) && (m.size === undefined || isN(m.size, 0, MAXF)), nodoc: () => true, want: () => true, have: (m) => m.page === undefined || isI(m.page),
+  file: (m) => isS(m.name, 300) && isI(m.pages) && isN(m.size, 1, MAXF), fileEnd: () => true,
+  ann: (m) => !!m.p && typeof m.p === 'object' && Object.keys(m.p).every((k) => /^\d{1,5}$/.test(k) && m.p[k] && typeof m.p[k] === 'object' && (m.p[k].strokes === undefined || (Array.isArray(m.p[k].strokes) && m.p[k].strokes.length <= 50000 && m.p[k].strokes.every(isStroke)))),
+  pimg: (m) => isI(m.i) && isN(m.w, 1, 10000) && isS(m.d, 20e6),
+  d: (m) => isI(m.i) && (!m.add || (Array.isArray(m.add) && m.add.length <= 500 && m.add.every(isStroke))) && (!m.del || (Array.isArray(m.del) && m.del.length <= 500 && m.del.every((k) => isS(k, 200)))),
+  live: (m) => isI(m.i) && isS(m.id, 20) && isI(m.from, 1e6) && isPts(m.pts, 5000) && isS(m.tool, 30) && isN(m.w, 0, 10) && (m.color === undefined || isS(m.color, 60)) && (!m.kind || isS(m.kind, 20)) && (!m.key || isS(m.key, 200)),
+  class: (m) => isI(m.idx) && isI(m.n), rec: () => true, page: (m) => isI(m.i),
+};
 function onMsg(m) {
   if (!R) return;
+  if (!m || typeof m !== 'object' || !Object.hasOwn(CHK, m.t) || !CHK[m.t](m)) { if (!R.badN) diag('[실시간 방] 꼴이 이상한 메시지를 버림: ' + String(m && m.t).slice(0, 20)); R.badN = (R.badN || 0) + 1; return; }
   if (m.t === 'doc' && R.role === 'student') {
     R.doc = { name: m.name, pages: m.pages, size: m.size }; R.ready = false; R.want = null;
     if (sameDoc(m)) { checkReady(); return; }
@@ -652,6 +715,7 @@ function buildUi(role, code) {
   const mDot = el('i', 'room-dot'), mWay = el('span', 'room-way'), mTime = el('span', 'room-time'), mData = el('span', 'room-data');
   meter.append(mDot, mWay, mTime, mData);
   const note = el('div', 'room-note');
+  const ask = el('div', 'room-ask'); ask.hidden = true; ask.setAttribute('role', 'alert');
   const row = el('div', 'room-btns');
   const mic = el('button', 'btn sm', '마이크 끄기'), cam = el('button', 'btn sm', '카메라 끄기'), out = el('button', 'btn sm danger', role === 'teacher' ? '방 닫기' : '나가기');
   const qb = el('button', 'btn sm', '화질: ' + QUALITY[qualityKey()].name); qb.title = '데이터 절약 → 보통 → 선명';
@@ -670,61 +734,90 @@ function buildUi(role, code) {
   }
   row.appendChild(out);
   const fold = el('button', 'room-fold', '–'); fold.type = 'button'; fold.setAttribute('aria-label', '작게');
-  root.append(fold, vids, head, meter, state, note, row);
+  root.append(fold, vids, head, meter, state, ask, note, row);
   document.body.appendChild(root);
   mic.onclick = () => { const t = R.stream && R.stream.getAudioTracks()[0]; if (!t) return; t.enabled = !t.enabled; mic.textContent = t.enabled ? '마이크 끄기' : '마이크 켜기'; };
   cam.onclick = () => { const t = R.stream && R.stream.getVideoTracks()[0]; if (!t) return; t.enabled = !t.enabled; cam.textContent = t.enabled ? '카메라 끄기' : '카메라 켜기'; };
   if (fol) fol.onclick = () => { R.follow = !R.follow; fol.textContent = '선생님 쪽 따라가기: ' + (R.follow ? '켬' : '끔'); fol.classList.toggle('on', R.follow); if (R.follow && R.ready && R.tpage != null && window.__app) window.__app.goPage(R.tpage); };
   fold.onclick = () => { const f = root.classList.toggle('folded'); fold.textContent = f ? '+' : '–'; window.dispatchEvent(new Event('lego-layout')); };
   out.onclick = () => leave();
+  // (12/20) 판 옮기기·크기 바꾸기: 얼굴 칸이나 머리 줄을 끌면 옮기고, 얼굴 칸 모서리 손잡이를 끌면 커지고 작아짐. 자리·크기는 기억 (좁은 폰 화면은 위쪽 띠 그대로)
+  const grip = el('i', 'room-grip'); grip.setAttribute('aria-label', '크기 바꾸기'); grip.title = '끌어서 크기 바꾸기 · 두 번 누르면 처음 자리·크기로';
+  vids.appendChild(grip);
+  const narrow = () => matchMedia('(max-width: 600px)').matches;
+  const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* 기억 못 해도 됨 */ } };
+  const wKey = () => (root.classList.contains('folded') ? 'roomWf' : 'roomW');
+  const W_MIN = 110, wMax = () => Math.max(160, Math.min(560, innerWidth - 24, (innerHeight - 24) * 4 / 3));
+  const place = () => {
+    if (narrow()) { root.style.left = root.style.top = root.style.right = root.style.width = ''; return; }
+    const w = lsGet(wKey()); root.style.width = w ? Math.max(W_MIN, Math.min(wMax(), w)) + 'px' : '';
+    const pos = lsGet('roomPos');
+    if (!pos) { root.style.left = root.style.top = root.style.right = ''; return; }
+    const r = root.getBoundingClientRect();
+    // 자리는 판 왼쪽 위 모서리를 화면 비율로 기억 (접어도 접기 단추가 손 밑에 그대로) — 화면을 돌리거나 크기를 바꿔도 비슷한 곳에. 화면 밖으로는 못 나감 (판 전체가 보이게 — 아래 단추 줄이 잘리지 않게)
+    const x = Math.max(8, Math.min(innerWidth - r.width - 8, pos.x * innerWidth));
+    const y = Math.max(8, Math.min(Math.max(8, innerHeight - r.height - 8), pos.y * innerHeight));
+    root.style.left = x + 'px'; root.style.top = y + 'px'; root.style.right = 'auto';
+  };
+  const savePos = () => { const r = root.getBoundingClientRect(); lsSet('roomPos', { x: r.left / innerWidth, y: r.top / innerHeight }); };
+  const dragOn = (h, kind) => {
+    h.addEventListener('pointerdown', (e) => {
+      if (narrow() || (e.target.closest && e.target.closest('button, a, input')) || (kind === 'move' && e.target === grip)) return;
+      const r0 = root.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY; let moved = false;
+      try { h.setPointerCapture(e.pointerId); } catch { /* 그대로 */ }
+      const mv = (ev) => {
+        const dx = ev.clientX - x0, dy = ev.clientY - y0;
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        moved = true; root.classList.add('moving');
+        if (kind === 'move') {
+          root.style.right = 'auto';
+          root.style.left = Math.max(8, Math.min(innerWidth - r0.width - 8, r0.left + dx)) + 'px';
+          root.style.top = Math.max(8, Math.min(innerHeight - 60, r0.top + dy)) + 'px';
+        } else {
+          // 손잡이는 얼굴 칸 왼쪽 아래 — 오른쪽 위 모서리는 그대로 두고 왼쪽·아래로 늘어남
+          const w = Math.max(W_MIN, Math.min(wMax(), r0.right - 8, r0.width + Math.max(-dx, dy * 4 / 3)));
+          root.style.right = 'auto'; root.style.width = w + 'px'; root.style.left = (r0.right - w) + 'px'; root.style.top = r0.top + 'px';
+        }
+        ev.preventDefault();
+      };
+      const up = () => {
+        h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        root.classList.remove('moving');
+        if (!moved) return;
+        if (kind === 'size') lsSet(wKey(), Math.round(root.getBoundingClientRect().width));
+        savePos(); place();
+        window.dispatchEvent(new Event('lego-layout'));
+      };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+  };
+  dragOn(vids, 'move'); dragOn(head, 'move'); dragOn(grip, 'size');
+  grip.addEventListener('dblclick', () => { lsSet('roomPos', null); lsSet('roomW', null); lsSet('roomWf', null); place(); window.dispatchEvent(new Event('lego-layout')); });
+  const onWin = () => { if (root.isConnected) place(); else window.removeEventListener('resize', onWin); };
+  window.addEventListener('resize', onWin);
+  fold.addEventListener('click', () => { place(); window.dispatchEvent(new Event('lego-layout')); });
+  place();
   window.dispatchEvent(new Event('lego-layout')); // 아이패드 네이티브 문서 화면에 '이 자리 손가락은 웹으로' 알림
-  return { root, state, note, remote, local, meter, mDot, mWay, mTime, mData, qb, recb, recBtn };
+  return { root, state, note, ask, fold, remote, local, meter, mDot, mWay, mTime, mData, qb, recb, recBtn };
 }
 
-async function start(role, code) {
+async function start(role, code, name = '') {
   if (R) return;
-  // (12/11) 학생은 기기마다 같은 이름표 — 새로 고침·앱을 다시 켜도 선생님이 '같은 학생이 다시 들어옴'으로 알아봄
-  let me = Math.random().toString(36).slice(2, 10);
-  if (role === 'student') { try { const k = sessionStorage.getItem('roomMe') || localStorage.getItem('roomMe'); if (/^[a-z0-9]{6,12}$/.test(k || '')) me = k; else localStorage.setItem('roomMe', me); } catch { /* 그대로 */ } }
-  R = { role, code, me, pend: [], dirty: new Set(), full: new Set(), snap: new Map(), rest: new Map(), base: new Map(), sent: new Map(), frags: new Map(), follow: true, ready: false, acc: { s: 0, r: 0 }, cur: { s: 0, r: 0 }, onMs: 0, onAt: 0, rtt: 0, loss: 0, lost0: 0, got0: 0, relay: false, relayEver: false };
+  const me = role; // 학생 이름표는 들어올 때 서버가 줌
+  R = { role, code, me, peer: '', asks: new Map(), isIn: false, pend: [], dirty: new Set(), full: new Set(), snap: new Map(), rest: new Map(), base: new Map(), sent: new Map(), frags: new Map(), follow: true, ready: false, acc: { s: 0, r: 0 }, cur: { s: 0, r: 0 }, onMs: 0, onAt: 0, rtt: 0, loss: 0, lost0: 0, got0: 0, relay: false, relayEver: false };
   R.ui = buildUi(role, code);
   awake(true);
   R.statT = setInterval(statsTick, 2000);
   if (role === 'teacher') setNote('학생에게 방 번호나 링크를 알려 주세요 — 앱이 없으면 링크로 브라우저에서 들어와요', [['링크 복사', () => copyText(joinLink(code), '링크')], ['QR', () => showQr(code)]]);
   else setNote('');
-  const iceP = getIce();
   try {
     R.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: { ideal: 640 }, height: { ideal: QUALITY[qualityKey()].h }, frameRate: { ideal: QUALITY[qualityKey()].fps }, facingMode: 'user' } });
     if (R) R.ui.local.srcObject = R.stream;
   } catch (err) { toast('카메라·마이크를 못 켰어요 — 문서와 필기만 같이 써요', true, 4000); }
   if (!R) return;
-  R.ice = await iceP;
-  if (!R) return;
   setState('방에 들어가는 중');
-  try {
-    const { client, ch } = await channel(code);
-    R.client = client; R.ch = ch;
-    for (const ev of ['hello', 'offer', 'answer', 'ice', 'bye', 'full', 'knock']) ch.on('broadcast', { event: ev }, (m) => onSignal(ev, m.payload));
-    ch.subscribe((status) => {
-      if (!R) return;
-      if (status === 'SUBSCRIBED') {
-        // (12/11) 방 서버에 다시 붙을 때도(와이파이가 바뀌면 다시 SUBSCRIBED) 불림 — 연결돼 있으면 상태 글은 그대로, 인사 반복은 하나만
-        const on = R.pc && R.pc.connectionState === 'connected';
-        if (role === 'student') {
-          if (!on) { setState('선생님을 기다리는 중'); send('hello', helloInfo()); }
-          clearInterval(R.helloT);
-          // 끊겼으면 다시 인사 → 선생님이 새로 이음. 잠깐 끊김(3초 안)은 저절로 돌아오게 기다림
-          //  (12/11) 제안을 받아 잇는 중(new·connecting)이면 20초까지는 기다림(그 전에 'failed' 가 되면 바로) — 중계 서버를 거치는 연결이 몇 초 걸리는데 그 사이 인사하면 선생님이 처음부터 다시 이었음
-          R.helloT = setInterval(() => {
-            if (!R) return;
-            const st = R.pc ? R.pc.connectionState : '';
-            const go = !R.pc || st === 'failed' || st === 'closed' || (st === 'disconnected' && (!R.downAt || Date.now() - R.downAt >= 3000)) || ((st === 'new' || st === 'connecting') && Date.now() - (R.pcAt || 0) >= 20000);
-            if (go) send('hello', helloInfo());
-          }, 2500);
-        } else if (!on) { setState('학생을 기다리는 중'); send('knock', {}); } // (12/11) 선생님이 다시 붙음(앱을 잠갔다 켬) → 기다리는 학생이 바로 인사하게
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setState('방 서버에 닿지 못했어요 — 인터넷을 확인해 주세요');
-    });
-  } catch (err) { setState('방 서버에 닿지 못했어요: ' + (err && err.message || err)); }
+  const r = R; r.net = connect({ role, code, name, on: (m) => { if (R === r) onNet(m); } });
 }
 // (12/11) 방에 있는 동안 화면이 꺼지지 않게 — 폰은 30초~1분 손대지 않으면 화면이 꺼지고 그러면 수업이 끊김(선생님 말만 듣는 학생).
 //  앱: 네이티브 화면 켜 두기(수업 모드와 같은 것), 브라우저: Screen Wake Lock(사파리 16.4+·크롬). 화면이 다시 보이면 다시 잡음(브라우저는 숨으면 풀림)
@@ -741,16 +834,16 @@ function webAwake(on) {
 // (12/11) 화면이 다시 보이거나 인터넷이 돌아오면 바로: 방 서버에 다시 붙고, 학생은 끊겨 있으면 곧장 인사(2.5초 기다리지 않음)
 function wake() {
   if (R && document.visibilityState === 'visible') awake(true);
-  if (!R || !R.client) return;
-  try { if (!R.client.isConnected()) R.client.connect(); } catch { /* 다음 시도에 */ }
-  if (R.role === 'student' && !(R.pc && R.pc.connectionState === 'connected')) send('hello', helloInfo());
+  if (!R || !R.net) return;
+  R.net.wake();
+  if (R.role === 'student' && R.isIn && !(R.pc && R.pc.connectionState === 'connected')) send('hello', helloInfo());
 }
 window.addEventListener('online', wake);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
 export function leave() {
   if (!R) return;
   const r = R;
-  try { send('bye', {}); } catch {}
+  if (r.net) { if (r.role === 'teacher') r.net.send({ t: 'end' }); else send('bye', {}); r.net.close(); }
   if (recOn()) { try { dcSend({ t: 'rec', on: false }); } catch {} stopRoomRec().then(recSaved).catch(() => {}); }
   clearInterval(r.recT);
   R = null;
@@ -759,7 +852,6 @@ export function leave() {
   try { logSession(r); } catch {}
   try { r.pc && r.pc.close(); } catch {}
   try { r.stream && r.stream.getTracks().forEach((t) => t.stop()); } catch {}
-  setTimeout(() => { try { r.ch && r.client.removeChannel(r.ch); r.client && r.client.disconnect(); } catch {} }, 300);
   if (r.rlive) for (const v of r.rlive.values()) { clearTimeout(v.t); try { v.cv.remove(); } catch {} }
   cancelAnimationFrame(r.lvT);
   r.ui.root.remove();
@@ -775,12 +867,14 @@ export function openRoom() {
   if (!/^\d{6}$/.test(code || '')) { code = newCode(); try { localStorage.setItem('roomCode', code); } catch {} }
   return start('teacher', code);
 }
+export const myName = () => { try { return localStorage.getItem('roomName') || ''; } catch { return ''; } };
 /** 방 들어가기(학생) */
-export function joinRoom(code) {
+export function joinRoom(code, name) {
   code = String(code || '').replace(/\D/g, '');
   if (!/^\d{6}$/.test(code)) { toast('방 번호 6자리를 넣어 주세요', true); return null; }
   try { localStorage.setItem('roomLast', code); } catch {}
-  return start('student', code);
+  name = String(name ?? myName()).trim().slice(0, 20); try { localStorage.setItem('roomName', name); } catch {}
+  return start('student', code, name);
 }
 
 // ---------- 학생 링크·QR (12/10) ----------
@@ -837,7 +931,7 @@ export function lobby() {
 
   // 선생님: 내 방
   const tc = el('section', 'rl-card rl-teacher');
-  tc.append(el('h3', '', '내 방 열기'), el('p', 'rl-sub', '선생님 — 학생에게 이 번호나 링크를 알려 주세요. 번호는 바꾸기 전까지 늘 같아요.'));
+  tc.append(el('h3', '', '내 방 열기'), el('p', 'rl-sub', '선생님 — 학생에게 이 번호나 링크를 알려 주세요. 번호는 바꾸기 전까지 늘 같고, 학생은 [들이기]를 눌러야 들어와요.'));
   let code = myCode();
   const codeBox = el('div', 'rl-code'); const codeTxt = el('span', '', fmtCode(code)); codeTxt.dataset.code = code;
   const cp = el('button', 'btn sm', '복사'); cp.type = 'button';
@@ -857,14 +951,17 @@ export function lobby() {
 
   // 학생: 번호로 들어가기
   const sc = el('section', 'rl-card rl-student');
-  sc.append(el('h3', '', '방 들어가기'), el('p', 'rl-sub', '학생 — 선생님께 받은 번호 6자리를 넣으세요.'));
+  sc.append(el('h3', '', '방 들어가기'), el('p', 'rl-sub', '학생 — 선생님께 받은 번호 6자리와 이름을 넣으세요. 선생님이 들여 주면 시작해요.'));
   const inp = el('input', 'rl-in'); inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.placeholder = '000 000'; inp.maxLength = 7; inp.setAttribute('aria-label', '방 번호 6자리');
   let last = ''; try { last = localStorage.getItem('roomLast') || ''; } catch {}
   const recent = el('button', 'chip rl-last'); recent.type = 'button'; recent.hidden = !/^\d{6}$/.test(last); recent.textContent = '지난번 방 ' + fmtCode(last);
   const jn = el('button', 'btn filled pri rl-go', '들어가기'); jn.type = 'button'; jn.dataset.act = 'room-join';
-  sc.append(inp, recent, jn);
+  const nm = el('input', 'rl-name'); nm.autocomplete = 'name'; nm.maxLength = 20; nm.placeholder = '이름 (선생님께 보여요)'; nm.setAttribute('aria-label', '이름'); nm.value = myName();
+  nm.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && !jn.disabled) jn.click(); });
+  sc.append(inp, recent, nm, jn);
   const digits = () => inp.value.replace(/\D/g, '').slice(0, 6);
-  const paintIn = () => { const v = digits(); const f = v.length > 3 ? v.slice(0, 3) + ' ' + v.slice(3) : v; if (inp.value !== f) inp.value = f; jn.disabled = v.length !== 6; };
+  const paintIn = () => { const v = digits(); const f = v.length > 3 ? v.slice(0, 3) + ' ' + v.slice(3) : v; if (inp.value !== f) inp.value = f; jn.disabled = v.length !== 6 || !nm.value.trim(); };
+  nm.addEventListener('input', () => paintIn());
   inp.addEventListener('input', paintIn);
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !jn.disabled) jn.click(); });
   recent.onclick = () => { inp.value = last; paintIn(); inp.focus(); };
@@ -892,9 +989,9 @@ export function lobby() {
     codeTxt.textContent = fmtCode(code); codeTxt.dataset.code = code; nw.textContent = '새 번호'; lkTxt.textContent = joinLink(code);
   };
   go.onclick = () => { if (window.__plan && !window.__plan.check('live').ok) { window.__plan.gate('live'); return; } close(); openRoom(); };
-  jn.onclick = () => { const v = digits(); if (v.length !== 6) return; close(); joinRoom(v); };
+  jn.onclick = () => { const v = digits(); if (v.length !== 6 || !nm.value.trim()) return; close(); joinRoom(v, nm.value); };
   paintQ(); paintIn();
   d.showModal();
   return d;
 }
-window.__room = { open: openRoom, join: joinRoom, leave, lobby, usage, showQr, joinLink, pc: () => (R ? R.pc : null), state: () => (R ? { role: R.role, code: R.code, conn: R.pc ? R.pc.connectionState : '', dc: R.dc ? R.dc.readyState : '', ready: R.ready, text: R.ui.state.textContent, note: R.ui.note.textContent } : null) };
+window.__room = { dc: () => (R ? R.dc : null), open: openRoom, join: joinRoom, leave, lobby, usage, showQr, joinLink, pc: () => (R ? R.pc : null), state: () => (R ? { role: R.role, code: R.code, conn: R.pc ? R.pc.connectionState : '', dc: R.dc ? R.dc.readyState : '', ready: R.ready, text: R.ui.state.textContent, note: R.ui.note.textContent } : null) };

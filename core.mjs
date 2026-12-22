@@ -58,7 +58,7 @@ export const INK = {
   eraseKinds: null,
   hoverTip: true, // 펜 띄움: 펜 끝 미리보기
   hoverLaser: false, // 펜 띄움: 펜슬을 띄우면 레이저
-  penTapTape: false, // 펜으로 터치해도 테이프·가림막 열기 (기본: 펜 터치는 점 찍기, 여는 건 손가락·마우스)
+  penTapTape: false, // 펜으로 터치해도 테이프 떼기 (기본: 펜 터치는 점 찍기, 여는 건 손가락·마우스)
   favN: 3, // 즐겨찾는 색 칸 수 (3~8)
   penPresets: [], // 즐겨찾기 펜 [{ t:'pen'|'hl'|'tape', c, w, pen }]
   hlCap: 'round', hlOver: false, tapeAlpha: 1,

@@ -34,8 +34,8 @@ export const STARTERS = [
   },
   {
     k: 'teach', icon: 'board', name: '수업 · 발표', sub: '학원·학교 수업에서 필기',
-    what: ['수업 모드 · 레이저 · 기화펜 · 가림막', '문제 찾기 · 인쇄가 막대에', '모드 1·모드 2를 둘 다 켜 둬요'],
-    lego: base({ simple: true, scale: 1.1, zones: withBar(['detect']), keep: ['side', 'open', 'title', 'tabs', 'spacer', 'jump', 'detect', ...BASIC, 'undo', 'redo', 'tool-pen', 'tool-eraser', 'tool-lasso', 'tool-laser', 'tool-vanish', 'tool-cover', 'swatches', 'print', 'settings', 'present', 'classmode', 'more'] }),
+    what: ['수업 모드 · 레이저 · 기화펜 · 테이프', '문제 찾기 · 인쇄가 막대에', '모드 1·모드 2를 둘 다 켜 둬요'],
+    lego: base({ simple: true, scale: 1.1, zones: withBar(['detect']), keep: ['side', 'open', 'title', 'tabs', 'spacer', 'jump', 'detect', ...BASIC, 'undo', 'redo', 'tool-pen', 'tool-eraser', 'tool-lasso', 'tool-laser', 'tool-vanish', 'swatches', 'print', 'settings', 'present', 'classmode', 'more'] }),
     easy: false, tips: true, favN: 4, prof: { on: { class: true, personal: true }, active: 'class', set: {} },
     gestures: null,
   },
@@ -152,7 +152,7 @@ const TIPS = [
   { id: 'hold', when: () => !!vis('[data-act="undo"]'), at: () => vis('[data-act="undo"]'), text: '되돌리기 단추(↶)를 꾹 누르고 있으면 계속 되돌려요. 펜·지우개 단추를 꾹 누르면 그 도구의 설정 창이 바로 열려요' },
   { id: 'detect', when: () => !!vis('[data-act="detect"]'), at: () => vis('[data-act="detect"]'), text: '문제 찾기 단추예요. 누르면 이 쪽에서 문제를 찾아 번호를 붙여요. 번호를 누르면 그 문제로 바로 가고, 수업 모드에서 한 문제씩 크게 볼 수 있어요' },
   { id: 'study', when: () => !!vis('[data-act="study"]'), at: () => vis('[data-act="study"]'), text: '테이프 복습 단추예요. 테이프는 외울 곳을 가리는 색 띠예요. 펜 단추를 한 번 더 눌러 펜 종류에서 「테이프」를 고르고 외울 곳 위에 그어 보세요. 이 단추를 누르면 가린 곳을 카드처럼 하나씩 보며 외워요' },
-  { id: 'more', when: () => document.body.classList.contains('lego-simple') && !!vis('[data-blk="more"]'), at: () => vis('[data-blk="more"]'), text: '레이저·가림막·인쇄 같은 다른 도구는 이 ⋯ 단추 안에 있어요' },
+  { id: 'more', when: () => document.body.classList.contains('lego-simple') && !!vis('[data-blk="more"]'), at: () => vis('[data-blk="more"]'), text: '레이저·인쇄 같은 다른 도구는 이 ⋯ 단추 안에 있어요' },
 ];
 const TOOL_TIPS = {
   lasso: '올가미: 고르고 싶은 필기를 동그랗게 둘러 그리면 골라져요. 고른 필기는 옮기기·크기 바꾸기·색 바꾸기·복사를 할 수 있어요',

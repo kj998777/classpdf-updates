@@ -33,7 +33,7 @@ export async function buildExport(L, bytes, ann, opts = {}) {
     if (ok && !ok.length) throw new Error('내보낼 쪽이 없어요');
     return { all, ok };
   };
-  const flatOpts = { includeInk: content === 'ink', whiteoutCovers: whiteout };
+  const flatOpts = { includeInk: content === 'ink', whiteoutCovers: whiteout, whiteTape: false };
   lastPath = 'full'; lastIO = null;
 
   // ── 가벼운 길 ──
@@ -95,7 +95,7 @@ async function tryAppend(L, src, ann, opts, sizes) {
   try {
     const { appendAnnotations } = await import('./lib/pdfappend.mjs');
     const reader = src instanceof Uint8Array ? src : { length: src.length, read: (b, e) => src.read(b, e) };
-    const r = await appendAnnotations(L, reader, ann || [], { includeInk: (opts.content || 'ink') === 'ink', whiteoutCovers: opts.covers === 'closed', sizes });
+    const r = await appendAnnotations(L, reader, ann || [], { includeInk: (opts.content || 'ink') === 'ink', whiteoutCovers: opts.covers === 'closed', whiteTape: false, sizes });
     lastIO = { reads: r.reads, bytes: r.readBytes };
     return r;
   } catch (e) {

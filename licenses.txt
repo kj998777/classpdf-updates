@@ -39,6 +39,12 @@
   - Hahmlet
   - Diphylleia
   - Song Myung
+  - Jua
+  - Nanum Myeongjo
+  - Single Day
+  - Black Han Sans
+  - Galmuri
+  - Orbit
   - qrcode-generator
 
 ========================================================================
@@ -2052,6 +2058,66 @@ Diphylleia
 ========================================================================
 
 Copyright 2022 The Diphylleia Project Authors (https://github.com/cadsondemak/Diphylleia)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+라이선스 전문은 위 Pretendard 항목에 실린 것과 같습니다 (https://scripts.sil.org/OFL).
+
+========================================================================
+Jua
+라이선스 SIL Open Font License 1.1 · 테마 배너 글꼴(문장에 쓰는 글자만 담음) · https://fonts.google.com/specimen/Jua
+========================================================================
+
+Copyright 2018 The BM JUA Project Authors
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+라이선스 전문은 위 Pretendard 항목에 실린 것과 같습니다 (https://scripts.sil.org/OFL).
+
+========================================================================
+Nanum Myeongjo
+라이선스 SIL Open Font License 1.1 · 테마 배너 글꼴(문장에 쓰는 글자만 담음) · https://fonts.google.com/specimen/Nanum+Myeongjo
+========================================================================
+
+Copyright 2010 NHN Corporation. Font designed by FONTRIX.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+라이선스 전문은 위 Pretendard 항목에 실린 것과 같습니다 (https://scripts.sil.org/OFL).
+
+========================================================================
+Single Day
+라이선스 SIL Open Font License 1.1 · 테마 배너 글꼴(문장에 쓰는 글자만 담음) · https://fonts.google.com/specimen/Single+Day
+========================================================================
+
+Copyright 2015 DXKorea Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+라이선스 전문은 위 Pretendard 항목에 실린 것과 같습니다 (https://scripts.sil.org/OFL).
+
+========================================================================
+Black Han Sans
+라이선스 SIL Open Font License 1.1 · 테마 배너 글꼴(문장에 쓰는 글자만 담음) · https://github.com/zesstype/Black-Han-Sans
+========================================================================
+
+Copyright 2015 The Black Han Sans Project Authors (https://github.com/zesstype/Black-Han-Sans)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+라이선스 전문은 위 Pretendard 항목에 실린 것과 같습니다 (https://scripts.sil.org/OFL).
+
+========================================================================
+Galmuri
+라이선스 SIL Open Font License 1.1 · 테마 배너 글꼴(문장에 쓰는 글자만 담음) · https://github.com/quiple/galmuri
+========================================================================
+
+Copyright (c) 2019-2025 Lee Minseo (quiple@quiple.dev)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+라이선스 전문은 위 Pretendard 항목에 실린 것과 같습니다 (https://scripts.sil.org/OFL).
+
+========================================================================
+Orbit
+라이선스 SIL Open Font License 1.1 · 테마 배너 글꼴(문장에 쓰는 글자만 담음) · https://github.com/JAMO-TYPEFACE/Orbit
+========================================================================
+
+Copyright 2022 The Orbit Project Authors (https://github.com/JAMO-TYPEFACE/Orbit)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 라이선스 전문은 위 Pretendard 항목에 실린 것과 같습니다 (https://scripts.sil.org/OFL).

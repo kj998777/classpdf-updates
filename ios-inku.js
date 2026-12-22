@@ -293,7 +293,7 @@
       aff(1);
     };
     // 들기·옮기기·던지기
-    const pt = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; };
+    const pt = (e) => { const r = box.getBoundingClientRect(), sx = r.width ? box.clientWidth / r.width : 1, sy = r.height ? box.clientHeight / r.height : 1; return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy, t: performance.now() }; }; // (12/12) 배너 안 px
     const lift = () => {
       if (!held || held.up) return;
       held.up = true; w.classList.add('ik-held'); clearTimeout(moodT);

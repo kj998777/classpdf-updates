@@ -33,7 +33,7 @@
     try { window.dispatchEvent(new CustomEvent('themechange', { detail: cur })); } catch {}
   }
   // 꾸미기 테마 (12/07): html[data-skin] — styles.css 맨 아래. 기본('칠판')은 속성 없음
-  const SKIN = 'skin', SKINS = ['cream', 'blossom', 'sage', 'lavender', 'sky', 'mocha', 'wongoji', 'blueprint', 'chalk', 'kraft', 'hanji', 'spring', 'summer', 'autumn', 'winter', 'rain', 'dawn', 'fire', 'inku', 'deco', 'marble', 'midnight', 'library', 'cafe', 'space']; // 가운데 다섯은 '문구 컬렉션', 뒤 여덟은 '계절 컬렉션'(삽화 배너) + 잉쿠
+  const SKIN = 'skin', SKINS = ['cream', 'blossom', 'sage', 'lavender', 'sky', 'mocha', 'wongoji', 'blueprint', 'chalk', 'kraft', 'hanji', 'spring', 'summer', 'autumn', 'winter', 'rain', 'dawn', 'fire', 'inku', 'deco', 'marble', 'midnight', 'library', 'cafe', 'space', 'jeju', 'deepsea', 'hanok', 'camp', 'vinyl', 'pixel', 'neon', 'nordic']; // 가운데 다섯은 '문구 컬렉션', 뒤 여덟은 '계절 컬렉션'(삽화 배너) + 잉쿠
   const getSkin = () => { try { const v = localStorage.getItem(SKIN); return SKINS.includes(v) ? v : ''; } catch { return ''; } };
   function paintMeta() {
     const meta = document.querySelector('meta[name=theme-color]');

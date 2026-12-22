@@ -238,19 +238,24 @@ async function build0() {
     // (12/10) 시그니처 컬렉션: 차분하고 고급스럽게 — 아르데코·대리석·천문대 / 이야기 컬렉션: 도서관·카페·우주. 둘 다 테마 팩
     const SIG = [['deco', '아르데코 · 금빛 밤', ['#F7F3EA', '#0F1F1C', '#A8843E'], ['#0F1F1C', '#16302B', '#D4B06A']], ['marble', '대리석 · 황동 서재', ['#F4F1EC', '#EEE9E1', '#9A7442'], ['#1E1C1A', '#EEE9E1', '#D2B27A']], ['midnight', '자정의 천문대', ['#F2F4FA', '#0B1230', '#3B4C8F'], ['#0B1230', '#121A3F', '#C9D3E8']]];
     const STORY = [['library', '밤의 도서관', ['#F8F1E6', '#2B1D18', '#A8452F'], ['#2B1D18', '#352520', '#E0A85A']], ['cafe', '카페 창가 오후', ['#FBF4EA', '#F3E2CC', '#B96F3E'], ['#241A14', '#F3E2CC', '#E7A46B']], ['space', '우주 여행', ['#F4F2FC', '#0E0B2E', '#6A4FD0'], ['#0E0B2E', '#16123C', '#FFB37A']]];
-    const PAID = SEASON.concat(MOMENTS, SIG, STORY);
+    // (12/11) 풍경 컬렉션: 제주·심해·한옥·캠핑 / 취향 컬렉션: 합주실·픽셀·네온·북유럽
+    const PLACE = [['jeju', '제주 바다 · 귤밭', ['#F7F8F2', '#EAF6F4', '#E07F1A'], ['#0F2A30', '#163A40', '#F2A04A']], ['deepsea', '심해 수족관', ['#F2F8FB', '#0B3A5C', '#1E8FA8'], ['#05203A', '#0B2E4C', '#7FD6E8']], ['hanok', '한옥 · 비 오는 마당', ['#F5F2EA', '#E9E2D2', '#8A5A35'], ['#1C2024', '#262B30', '#D9B07A']], ['camp', '숲속 캠핑 · 모닥불', ['#F3F5EF', '#1C3A3A', '#D9572C'], ['#0F1E22', '#18302F', '#FF9A4A']]];
+    const TASTE = [['vinyl', '합주실 · LP', ['#F8F2F4', '#2B1E36', '#C8352B'], ['#1A1220', '#251A2E', '#F0645A']], ['pixel', '레트로 픽셀 게임', ['#F2F9FD', '#7EC8F0', '#6657D6'], ['#14143A', '#1E1E4A', '#8C7BFF']], ['neon', '네온 도시 야경', ['#F5F2FB', '#201445', '#D6307F'], ['#0B0A1E', '#16123A', '#FF4FA3']], ['nordic', '북유럽 · 린넨', ['#F7F4EE', '#EDE6DA', '#A86E52'], ['#1E1D1B', '#292724', '#D9A48A']]];
+    const PAID = SEASON.concat(MOMENTS, SIG, STORY, PLACE, TASTE);
     const skBox = el('div', 'st-skins'); skBox.dataset.key = 'skin';
     const skBox4 = el('div', 'st-skins st-season'); skBox4.dataset.key = 'skin-signature';
     const skBox6 = el('div', 'st-skins st-season'); skBox6.dataset.key = 'skin-moments';
     const skBox5 = el('div', 'st-skins st-season'); skBox5.dataset.key = 'skin-story';
     const skBox3 = el('div', 'st-skins st-season'); skBox3.dataset.key = 'skin-season';
+    const skBox7 = el('div', 'st-skins st-season'); skBox7.dataset.key = 'skin-place';
+    const skBox8 = el('div', 'st-skins st-season'); skBox8.dataset.key = 'skin-taste';
     const skBox2 = el('div', 'st-skins st-craft'); skBox2.dataset.key = 'skin-craft';
     const drawSk = () => {
-      skBox.replaceChildren(); skBox2.replaceChildren(); skBox3.replaceChildren(); skBox4.replaceChildren(); skBox5.replaceChildren(); skBox6.replaceChildren();
+      skBox.replaceChildren(); skBox2.replaceChildren(); skBox3.replaceChildren(); skBox4.replaceChildren(); skBox5.replaceChildren(); skBox6.replaceChildren(); skBox7.replaceChildren(); skBox8.replaceChildren();
       const cur = window.__theme.skin(), dark = window.__theme.resolved() !== 'light';
-      for (const [id, name, L, D] of SKINS.concat(CRAFT, SEASON, MOMENTS, SIG, STORY)) {
+      for (const [id, name, L, D] of SKINS.concat(CRAFT, SEASON, MOMENTS, SIG, STORY, PLACE, TASTE)) {
         const craft = CRAFT.some((c) => c[0] === id), season = PAID.some((c) => c[0] === id);
-        const home = SIG.some((c) => c[0] === id) ? skBox4 : STORY.some((c) => c[0] === id) ? skBox5 : MOMENTS.some((c) => c[0] === id) ? skBox6 : season ? skBox3 : craft ? skBox2 : skBox;
+        const home = PLACE.some((c) => c[0] === id) ? skBox7 : TASTE.some((c) => c[0] === id) ? skBox8 : SIG.some((c) => c[0] === id) ? skBox4 : STORY.some((c) => c[0] === id) ? skBox5 : MOMENTS.some((c) => c[0] === id) ? skBox6 : season ? skBox3 : craft ? skBox2 : skBox;
         const c = dark ? D : L;
         const b = el('button', 'st-skin' + (cur === id ? ' on' : '')); b.type = 'button'; b.dataset.v = id || 'default'; b.setAttribute('aria-label', name);
         const sw = el('i'); sw.style.background = c[0]; sw.style.setProperty('--sk-panel', c[1]); sw.style.setProperty('--sk-accent', c[2]);
@@ -284,6 +289,8 @@ async function build0() {
     th.appendChild(line('하루의 장면 컬렉션', skBox6));
     th.appendChild(line('시그니처 컬렉션', skBox4));
     th.appendChild(line('이야기 컬렉션', skBox5));
+    th.appendChild(line('풍경 컬렉션', skBox7));
+    th.appendChild(line('취향 컬렉션', skBox8));
     // 폴더 디자인 (12/08): 기본은 그대로 — 켜면 직접 꾸미지 않은 폴더 모두 지금 테마의 색·무늬·스티커로 (아이패드 보관함)
     if (window.__iosLib) foldSw = sw(th, 'folderTheme', '모든 폴더를 테마 디자인으로', '직접 꾸민 폴더는 그대로예요. 폴더 하나만 바꾸려면 ⋯ › 꾸미기 › 테마', () => lsb('folderTheme', false), (v) => { lss('folderTheme', !!v); dispatchEvent(new Event('foldertheme')); });
   }
@@ -360,7 +367,7 @@ async function build0() {
   }
   ink('hoverTip', '펜 끝 미리보기', '펜을 대기 전에 찍힐 자리를 점으로');
   ink('hoverLaser', '펜슬을 띄우면 레이저', '호버되는 아이패드+펜슬(사이드카)');
-  ink('penTapTape', '펜으로 터치해도 테이프·가림막 열기', '끄면(기본) 펜으로 터치는 점 찍기 — 테이프·가림막은 손가락이나 마우스로 눌러 열어요');
+  ink('penTapTape', '펜으로 터치해도 테이프 떼기', '끄면(기본) 펜으로 터치는 점 찍기 — 테이프는 손가락이나 마우스로 눌러 떼요');
   // 손가락으로 쓰기는 아래 '모드 1 · 모드 2' 표에서 (모드마다 따로)
   if (native.platform === 'ios' && native.docPing) {
     sw(pen, 'ndoc', '아이패드 기본 엔진으로 문서 보기', '쪽 그림·스크롤·확대를 iOS 가 직접 (굿노트 방식). 바꾸면 앱을 다시 열어야 해요', () => !lsb('ndocOff', false), (v) => { try { localStorage.setItem('ndocOff', JSON.stringify(!v)); } catch {} toast('앱을 완전히 닫았다가 다시 열면 적용돼요'); });
@@ -438,7 +445,7 @@ async function build0() {
 
   // 동기화
   if (native.syncInfo) {
-    const sy = section('동기화 · 필기를 다른 기기와', 'iCloud Drive·구글 드라이브 같은 클라우드 폴더를 거쳐 맥·윈도우·아이패드가 필기·가림막·문제 영역·메모를 주고받아요. PDF는 각 기기에 같은 파일이 있으면 돼요(경로가 달라도 알아봐요).');
+    const sy = section('동기화 · 필기를 다른 기기와', 'iCloud Drive·구글 드라이브 같은 클라우드 폴더를 거쳐 맥·윈도우·아이패드가 필기·문제 영역·메모를 주고받아요. PDF는 각 기기에 같은 파일이 있으면 돼요(경로가 달라도 알아봐요).');
     let SY = null;
     try { SY = await native.syncInfo(); } catch {}
     // 폴더 고르기·지금 맞추기가 실패해도(권한·폴더 없음) 단추가 꺼진 채 남지 않게, 알림도 (값이 안 오면 그대로)
@@ -567,6 +574,12 @@ async function build0() {
       rs.title = '다른 기기에서 샀거나 앱을 다시 깔았을 때';
       rs.onclick = async () => { rs.disabled = true; await store.restore(); build(); };
       ps.appendChild(rs);
+      // App Store 구독 규정(3.1.2): 사는 화면에 자동 갱신 안내 + 이용 약관·개인정보 처리방침 링크
+      ps.appendChild(el('p', 'st-note', '실시간 수업 구독은 기간이 끝나기 24시간 전까지 해지하지 않으면 자동으로 갱신되고 Apple 계정으로 결제돼요. 플랜과 테마는 한 번 사면 계속 써요.'));
+      const lg = el('p', 'st-note');
+      const link = (t, u) => { const a = el('button', 'btn sm st-btn', t); a.type = 'button'; a.onclick = () => { const n = window.native; Promise.resolve(n && n.openUrl ? n.openUrl(u) : null).then((r) => { if (r == null || r === false) window.open(u, '_blank', 'noopener'); }).catch(() => window.open(u, '_blank', 'noopener')); }; return a; };
+      lg.append(link('이용 약관', 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'), ' ', link('개인정보 처리방침', 'https://kj998777.github.io/inkover/privacy.html'));
+      ps.appendChild(lg);
     }
     const g = el('div', 'st-plan-grid');
     g.append(el('span', 'ph', ''), el('span', 'ph', '무료'), el('span', 'ph', PLAN_NAME.study), el('span', 'ph', PLAN_NAME.class));

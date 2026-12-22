@@ -428,7 +428,7 @@ function renderLib() {
 function printSum() {
   const pr = $('#cl-printer');
   const prName = pr.selectedOptions && pr.selectedOptions[0] ? pr.selectedOptions[0].textContent.replace(/\s*\(.*\)\s*$/, '') : '';
-  $('#cl-psum').textContent = [P.paper, String(P.nUp) === '2' ? '2쪽 모아' : '', (P.sides || 'one-sided') === 'one-sided' ? '단면' : '양면', `${P.copies || 1}매`, P.includeInk ? '필기 함께' : '', P.whiteoutCovers ? '가림막 흰색' : '', prName].filter(Boolean).join(' · ');
+  $('#cl-psum').textContent = [P.paper, String(P.nUp) === '2' ? '2쪽 모아' : '', (P.sides || 'one-sided') === 'one-sided' ? '단면' : '양면', `${P.copies || 1}매`, P.includeInk ? '필기 함께' : '', P.whiteoutCovers ? '테이프 가린 곳 흰색' : '', prName].filter(Boolean).join(' · ');
 }
 function syncOpts() {
   printSum();
@@ -492,7 +492,7 @@ async function printPicked() {
   const printer = await currentPrinter();
   const r = await native.confirm({
     message: `PDF ${items.length}개를 ${PAPERS[P.paper].label} 용지로 한 번에 인쇄할까요?`,
-    detail: `${printSummary(printer)}\n${P.nUp === 2 ? '한 장에 2쪽' : '한 장에 1쪽'} · ${P.includeInk ? '필기 포함' : '필기 빼고'}${P.whiteoutCovers ? ' · 가림막 흰색' : ''}\n\n인쇄 순서:\n${items.slice(0, 12).map((i, k) => `${k + 1}. ${i.name}`).join('\n')}${items.length > 12 ? `\n… 외 ${items.length - 12}개` : ''}`,
+    detail: `${printSummary(printer)}\n${P.nUp === 2 ? '한 장에 2쪽' : '한 장에 1쪽'} · ${P.includeInk ? '필기 포함' : '필기 빼고'}${P.whiteoutCovers ? ' · 테이프 가린 곳 흰색' : ''}\n\n인쇄 순서:\n${items.slice(0, 12).map((i, k) => `${k + 1}. ${i.name}`).join('\n')}${items.length > 12 ? `\n… 외 ${items.length - 12}개` : ''}`,
     buttons: ['인쇄', '취소'],
   });
   if (r !== 0) return;

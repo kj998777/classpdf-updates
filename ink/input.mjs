@@ -44,15 +44,21 @@ export function track(el, e, onMove, onUp, onPredict) {
     if (raw) el.removeEventListener('pointerrawupdate', take);
     el.removeEventListener('pointerup', up);
     el.removeEventListener('pointercancel', up);
+    el.removeEventListener('lostpointercapture', lost);
   };
+  let done = false;
   const up = (ev) => {
-    if (ev.pointerId !== id) return;
+    if (ev.pointerId !== id || done) return;
+    done = true;
     detach();
     onUp(ev);
   };
   el.addEventListener('pointermove', move);
+  // (12/14) 잡아 둔 포인터를 잃었는데 떼기 신호가 안 오는 때(쓰는 중 창이 바뀜·펜이 다른 화면으로 넘어감): 그 자리에서 끝냄 — 안 끝난 획이 남아 다음 입력이 꼬이지 않게
+  const lost = (ev) => { if (ev.pointerId !== id) return; setTimeout(() => { if (!done) up(ev); }, 0); };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
+  el.addEventListener('lostpointercapture', lost);
   return detach;
 }
 
