@@ -1,11 +1,11 @@
 {
-  "version": "1.19.10",
+  "version": "1.20.0",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.19.10.asar.gz",
-  "sha256": "391fe91f16f7a8deb133ea70c2c27df41603cc1cf208a6eb48731a6178639700",
-  "sig": "wggO+RSgIa4R32f/huTHIbVoJL6PZjWhOhg+KOtiq2h4rWjj2IwgHLgDETYwpnTXL7Bnm+4wR3aWfm/hwmgrCw==",
-  "notes": "펜 타블렛: 펜 옆 단추를 누른 채 쓰면 그 획만 지우개가 되고, 떼면 쓰던 펜으로 돌아와요(드라이버에서 옆 단추가 지우개여도, 오른쪽 클릭이어도 됨 · 펜 뒤 지우개 끝도). 펜 설정 창의 「펜 옆 단추로 지우기」로 끌 수 있어요.",
-  "at": "2026-12-20T02:57:35.994Z",
+  "asar": "app-1.20.0.asar.gz",
+  "sha256": "13d9497d724cae69807abf214ea802cb1267cccac21256d03beaa7a1223afb55",
+  "sig": "OgYt3cJpISJZpt+pNNv3oa8b9BC1ixe67qS+25r8tcudQkXm9Cq/d8BHv6HFcaf+yRwlegJ+n7/3FZvjQKbjAQ==",
+  "notes": "실시간 수업: 학생이 이름을 넣고 들어오면 선생님이 [들이기]를 눌러야 시작돼요. 방 번호만으로는 아무도 들어오거나 엿볼 수 없게 보안을 강화하고, 방 서버를 새로 만들었어요. 학생도 새 버전이나 새 참여 링크로 들어와야 만날 수 있어요. 이제 모든 기기의 버전 번호가 같아요(1.20.0).",
+  "at": "2026-12-22T08:46:13.442Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
