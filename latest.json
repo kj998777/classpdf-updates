@@ -1,11 +1,11 @@
 {
-  "version": "1.20.0",
+  "version": "1.21.0",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.20.0.asar.gz",
-  "sha256": "13d9497d724cae69807abf214ea802cb1267cccac21256d03beaa7a1223afb55",
-  "sig": "OgYt3cJpISJZpt+pNNv3oa8b9BC1ixe67qS+25r8tcudQkXm9Cq/d8BHv6HFcaf+yRwlegJ+n7/3FZvjQKbjAQ==",
-  "notes": "실시간 수업: 학생이 이름을 넣고 들어오면 선생님이 [들이기]를 눌러야 시작돼요. 방 번호만으로는 아무도 들어오거나 엿볼 수 없게 보안을 강화하고, 방 서버를 새로 만들었어요. 학생도 새 버전이나 새 참여 링크로 들어와야 만날 수 있어요. 이제 모든 기기의 버전 번호가 같아요(1.20.0).",
-  "at": "2026-12-22T08:46:13.442Z",
+  "asar": "app-1.21.0.asar.gz",
+  "sha256": "bee9e422cc66e9c4657519c4d77c0f698879b17d5b37c3256f3340d85c86a265",
+  "sig": "S92wkKZDor97iFhR9sM1U3WgCuVBANYCnl3C4mWkj8/SbyP3E2+x05R8w7OF4918yKuLAhAvRv2C41VSPIxlAA==",
+  "notes": "아이패드·안드로이드의 새 버전(1.21.0)과 번호를 맞췄어요. 맥·윈도우에서 달라진 기능은 없어요.",
+  "at": "2026-12-22T16:21:43.527Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
