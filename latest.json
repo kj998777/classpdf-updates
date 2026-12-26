@@ -1,11 +1,11 @@
 {
-  "version": "1.21.0",
+  "version": "1.22.0",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.21.0.asar.gz",
-  "sha256": "bee9e422cc66e9c4657519c4d77c0f698879b17d5b37c3256f3340d85c86a265",
-  "sig": "S92wkKZDor97iFhR9sM1U3WgCuVBANYCnl3C4mWkj8/SbyP3E2+x05R8w7OF4918yKuLAhAvRv2C41VSPIxlAA==",
-  "notes": "아이패드·안드로이드의 새 버전(1.21.0)과 번호를 맞췄어요. 맥·윈도우에서 달라진 기능은 없어요.",
-  "at": "2026-12-22T16:21:43.527Z",
+  "asar": "app-1.22.0.asar.gz",
+  "sha256": "935f813b7ae2faa17990f0618a8e95c4ed3c17045277442afa529c05580dfe32",
+  "sig": "DC6FbkdEtG8eedcL7cSerjEGNEe78kFFXbEuX0068lNkljzMnpZmy9PPxX9Fc3jTCTzPquYxqewZuLp4ViEDDw==",
+  "notes": "문제 찾기가 빨라졌어요. 스캔본이나 그림으로 된 문제집도 보고 있는 쪽의 상자가 먼저 뜨고, 나머지는 쓰는 동안 뒤에서 찾아요. 개념 쪽이 많은 교재는 필요 없는 쪽을 읽지 않아요.",
+  "at": "2026-12-26T04:59:36.638Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
