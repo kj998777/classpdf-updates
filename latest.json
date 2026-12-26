@@ -1,11 +1,11 @@
 {
-  "version": "1.22.2",
+  "version": "1.22.3",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.22.2.asar.gz",
-  "sha256": "237d9ffa53b3790bd9e09246c2ab566a938bb2d378ffe9fac92359434cee62a0",
-  "sig": "USrLk1jOjg/NXZzdZvPJZ3CUo+0wDR61JKiK7J5YcnydPhPBK+8Wjn1U4y669TndEnmCtwqLcSmxt3HbcbynBg==",
-  "notes": "수업 모드 정답·해설 창을 고쳤어요. 해설이 긴 책의 앞 번호(001~)도 해설이 뜨고, 빠른정답 표에서 빠지던 번호도 나와요.",
-  "at": "2026-12-26T06:51:03.323Z",
+  "asar": "app-1.22.3.asar.gz",
+  "sha256": "1ae47956b96ecb9915320c54773b2430ff7445771e63ee20aa1047c35d726d68",
+  "sig": "2PYHNYjg/u5QtFreg2QOxJHdoUqMy49BmrKqlzFjUTg1hUjE1w5iqAgJBVt+rWzbL0bajYzTJJnfMZ8q9KHxDw==",
+  "notes": "학생 화면을 고쳤어요: 옆으로 넘길 때 남던 잔상이 없어지고, 학생 화면에서 트랙패드로 굴리기·넘기기가 돼요. 타이머를 학생 화면에 보이게 할 수 있고, 도구 칸에 옆 백지·타이머·이전/다음을 골라 넣을 수 있어요.",
+  "at": "2026-12-26T07:18:08.039Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
