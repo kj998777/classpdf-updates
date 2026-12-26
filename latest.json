@@ -1,11 +1,11 @@
 {
-  "version": "1.22.0",
+  "version": "1.22.1",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.22.0.asar.gz",
-  "sha256": "935f813b7ae2faa17990f0618a8e95c4ed3c17045277442afa529c05580dfe32",
-  "sig": "DC6FbkdEtG8eedcL7cSerjEGNEe78kFFXbEuX0068lNkljzMnpZmy9PPxX9Fc3jTCTzPquYxqewZuLp4ViEDDw==",
-  "notes": "문제 찾기가 빨라졌어요. 스캔본이나 그림으로 된 문제집도 보고 있는 쪽의 상자가 먼저 뜨고, 나머지는 쓰는 동안 뒤에서 찾아요. 개념 쪽이 많은 교재는 필요 없는 쪽을 읽지 않아요.",
-  "at": "2026-12-26T04:59:36.638Z",
+  "asar": "app-1.22.1.asar.gz",
+  "sha256": "c601148ae040dc1a3487a7cdefef0827a747bf6d7954dc8502c5499407e107b7",
+  "sig": "D2PcvSEoc17gQk+qfh9kqEzzNYrP3f5bT59InTtaGdNN53vGAJBuEpAT1JprltxoXSaKydwWqVxwUyOrdZgxAw==",
+  "notes": "메딕수학 대수처럼 앞의 0 만 색이 다른 번호(001~099)도 찾아요. 문제 찾기가 0쪽에서 오래 멈추던 것도 고쳤어요.",
+  "at": "2026-12-26T05:31:06.160Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
