@@ -1,11 +1,11 @@
 {
-  "version": "1.22.4",
+  "version": "1.22.5",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.22.4.asar.gz",
-  "sha256": "7ad7a8fc3d622126dc06a1086d64573c26ecb26908fa413a9ec72f29405a5417",
-  "sig": "LfI2tdixUUPTsK2xZpRsQHaMm2yRKmHkRFmffeESNB4JhbvQKJ59zxeMJ/tbU0UovKrUsDFbLkEpkFtqL6IlBw==",
-  "notes": "정답 창에서 해설 없이 정답 줄만 볼 수 있어요(학생에게 답만 보여 주기). 단원마다 1번부터 다시 시작하는 책도 맞는 단원의 해설이 떠요. 학생 화면 타이머가 크게 나와요.",
-  "at": "2026-12-26T08:38:55.162Z",
+  "asar": "app-1.22.5.asar.gz",
+  "sha256": "e38366ce9ab9666d624c3d7dc48b2910874385c9b4e9d67334ecf724cdb865f7",
+  "sig": "jRMvXV2QFxxR56ra1gqPNTM7vk02jTw2/em5R3z35Vq//yn7mRzOtrAEzIgdCYnqINWDN8xket9bK4pB+MydDg==",
+  "notes": "아이패드에서 쓴 글씨가 맥·윈도우에서도 같은 굵기·모양으로 보여요(새 필기 보정). 올가미로 돌린 만년필 글씨 굵기가 바뀌던 것을 고쳤어요. 스캔한 교재에서 문제 번호를 더 잘 찾아요. Claude 연결로 긴 스캔 교재의 문제를 찾을 때 5분에서 끊기던 것을 고쳤어요.",
+  "at": "2026-12-27T01:37:16.214Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
