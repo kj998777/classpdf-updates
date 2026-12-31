@@ -1,11 +1,11 @@
 {
-  "version": "1.22.5",
+  "version": "1.23.0",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.22.5.asar.gz",
-  "sha256": "e38366ce9ab9666d624c3d7dc48b2910874385c9b4e9d67334ecf724cdb865f7",
-  "sig": "jRMvXV2QFxxR56ra1gqPNTM7vk02jTw2/em5R3z35Vq//yn7mRzOtrAEzIgdCYnqINWDN8xket9bK4pB+MydDg==",
-  "notes": "아이패드에서 쓴 글씨가 맥·윈도우에서도 같은 굵기·모양으로 보여요(새 필기 보정). 올가미로 돌린 만년필 글씨 굵기가 바뀌던 것을 고쳤어요. 스캔한 교재에서 문제 번호를 더 잘 찾아요. Claude 연결로 긴 스캔 교재의 문제를 찾을 때 5분에서 끊기던 것을 고쳤어요.",
-  "at": "2026-12-27T01:37:16.214Z",
+  "asar": "app-1.23.0.asar.gz",
+  "sha256": "9fc68b91dc753656b34e4c43dc99688753ab5b8c007e00a45e817645cfbf54fc",
+  "sig": "CQiyn8a4F2tDyA2vuVeIC7FIWBdNrbp3k7Ojl+GERpqUPHN3OC0w0NDlnWdl4vc1SKkBKLVEvWGlazTnzvddBg==",
+  "notes": "스캔한 문서에서 수식이 든 글자도 더 잘 찾아요. 실시간 수업에서 학생을 내보내거나 신고할 수 있어요. 설정 › 정보에 도움말·문의·개인정보 처리방침을 넣었어요. 예시 세포 그림을 새로 그렸어요.",
+  "at": "2026-12-31T15:24:27.799Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
