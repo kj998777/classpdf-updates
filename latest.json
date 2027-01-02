@@ -1,11 +1,11 @@
 {
-  "version": "1.23.1",
+  "version": "1.23.2",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.23.1.asar.gz",
-  "sha256": "b21324cc8be2f4b8d51e9d014d6b1018ef66d5b36e1a205a705e57f85a066c73",
-  "sig": "oI5PJLcJcpjHFzZr/A5wtyHU+/T0wIqrt8+EStOGj+6p5FB6/D27jLcqD+CfGn4JEBOTxVHSbxV6f2n/s+31Bg==",
-  "notes": "해설 짝을 직접 정할 수 있어요: 정답 창 아래 [해설 파일]과 [자리 잡기]. 맥 모음함에서 폴더를 만들고 옮기고, [자동 정리]로 흩어진 PDF를 한 번에 나눌 수 있어요. 현미경 사진과 뇌신경 그림의 이름표 가리기도 나아졌어요.",
-  "at": "2027-01-02T06:18:18.604Z",
+  "asar": "app-1.23.2.asar.gz",
+  "sha256": "a86edf51d53dd608a38be56b5972792611a021d95fa6524d2a019246142428d6",
+  "sig": "nsUTvFhNSdvKDwMkesWQLRyK1d1YaID+4StyHH13R5aSo8gt3on9UlCfHvIC4DKeBMKhSGDL+Pzhf1TlpA6XBQ==",
+  "notes": "'01 답 ③'처럼 쓴 교재의 해설도 찾아요. 단원마다 번호가 01부터 다시 시작해도 맞는 단원의 해설을 보여 주고, 본문과 해설편이 다른 파일이어도 같은 폴더에 있으면 짝을 찾아요. 이런 교재는 문제 찾기를 한 번 다시 눌러 주세요.",
+  "at": "2027-01-02T10:43:18.402Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
