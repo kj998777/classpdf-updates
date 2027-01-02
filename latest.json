@@ -1,11 +1,11 @@
 {
-  "version": "1.23.0",
+  "version": "1.23.1",
   "shell": "electron@45.0.0+koffi@2.16.3+key2",
-  "asar": "app-1.23.0.asar.gz",
-  "sha256": "9fc68b91dc753656b34e4c43dc99688753ab5b8c007e00a45e817645cfbf54fc",
-  "sig": "CQiyn8a4F2tDyA2vuVeIC7FIWBdNrbp3k7Ojl+GERpqUPHN3OC0w0NDlnWdl4vc1SKkBKLVEvWGlazTnzvddBg==",
-  "notes": "스캔한 문서에서 수식이 든 글자도 더 잘 찾아요. 실시간 수업에서 학생을 내보내거나 신고할 수 있어요. 설정 › 정보에 도움말·문의·개인정보 처리방침을 넣었어요. 예시 세포 그림을 새로 그렸어요.",
-  "at": "2026-12-31T15:24:27.799Z",
+  "asar": "app-1.23.1.asar.gz",
+  "sha256": "b21324cc8be2f4b8d51e9d014d6b1018ef66d5b36e1a205a705e57f85a066c73",
+  "sig": "oI5PJLcJcpjHFzZr/A5wtyHU+/T0wIqrt8+EStOGj+6p5FB6/D27jLcqD+CfGn4JEBOTxVHSbxV6f2n/s+31Bg==",
+  "notes": "해설 짝을 직접 정할 수 있어요: 정답 창 아래 [해설 파일]과 [자리 잡기]. 맥 모음함에서 폴더를 만들고 옮기고, [자동 정리]로 흩어진 PDF를 한 번에 나눌 수 있어요. 현미경 사진과 뇌신경 그림의 이름표 가리기도 나아졌어요.",
+  "at": "2027-01-02T06:18:18.604Z",
   "full": {
     "macArm": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-arm64.zip",
     "macIntel": "https://github.com/kj998777/classpdf-updates/raw/main/full/1.19.0/ClassPDF-1.19.0-mac-x64.zip",
